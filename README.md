@@ -18,6 +18,7 @@
 
 ## Más temas del vault
 
+- [Índice de inteligencia artificial](ai/README.md)
 - [Conceptos de IA, modelos y agentes](ai/ai-definitions.md)
 - [OpenCode — Plantillas y guía de uso](ai/OpenCode/README.md)
 - [OpenCode — Chuleta para macOS](ai/OpenCode/OpenCode-CheatSheet.md)

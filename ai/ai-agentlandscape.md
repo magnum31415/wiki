@@ -29,3 +29,15 @@ Configurar Tools
         ↓
 Crear Agent
 ````
+
+# 2. Products
+
+Son aplicaciones que incorporan agentes para realizar tareas concretas. Para ver un ejemplo en programación, consulta la [guía de OpenCode](OpenCode/README.md).
+
+# 3. Runtimes
+
+Aportan el entorno donde se ejecuta el agente y pueden encargarse del acceso a servicios y del escalado. La tabla inicial recoge ejemplos como AWS Bedrock AgentCore y Vertex AI Agent Engine.
+
+# 4. Frameworks
+
+Ofrecen componentes para definir agentes, conectar herramientas y coordinar la ejecución desde código. La [ruta de OpenAI Agents SDK](AI%20Engineer%20Agentic/README.md) muestra estos conceptos en Python. La [comparativa de modelos y plataformas](ai-models.md) recoge otros frameworks.

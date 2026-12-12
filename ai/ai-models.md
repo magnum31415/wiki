@@ -653,6 +653,8 @@ COMPARE MODELS
 ---
 # Frameworks para Agentes de IA
 
+Consulta el [panorama de herramientas para agentes](ai-agentlandscape.md) para situar los frameworks entre las demás categorías y los [conceptos de OpenAI Agents SDK](AI%20Engineer%20Agentic/OpenAI_Agents_SDK_Conceptos.md) para ver cómo se usa uno de ellos. El [Laboratorio 3](AI%20Engineer%20Agentic/OpenAI_Agents_SDK_Lab3_models_outputs_guardrails_sndx_mcp.md) muestra cómo usar modelos de varios proveedores en un proyecto SDR.
+
 | Categoría | Framework | Explicación sencilla |
 |---|---|---|
 | **Frameworks generales / avanzados** | **CrewAI** | Framework especialmente orientado a crear sistemas con varios agentes que colaboran entre ellos. |

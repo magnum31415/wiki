@@ -1,0 +1,643 @@
+# OpenAI Agents SDK – Laboratorio 1: agentes, ejecución, herramientas y memoria
+
+[Volver a la ruta de OpenAI Agents SDK](README.md)
+
+## Índice
+
+- [[#1. Objetivos|1. Objetivos]]
+- [[#2. Instalación|2. Instalación]]
+- [[#3. Creación de un agente|3. Creación de un agente]]
+- [[#4. Ejecución del agente (Runner)|4. Ejecución del agente (Runner)]]
+  - [[#Agent Loop|Agent Loop]]
+- [[#5. Obtención de resultados|5. Obtención de resultados]]
+- [[#6. Observabilidad y Tracing|6. Observabilidad y Tracing]]
+- [[#7. Streaming|7. Streaming]]
+- [[#8. Preparación de Pushover|8. Preparación de Pushover]]
+- [[#9. Creación de una función Python|9. Creación de una función Python]]
+- [[#10. Convertir una función en una Tool|10. Convertir una función en una Tool]]
+  - [[#¿Qué es un decorador?|¿Qué es un decorador?]]
+- [[#11. ¿Qué genera automáticamente el SDK?|11. ¿Qué genera automáticamente el SDK?]]
+- [[#12. Crear un agente con herramientas|12. Crear un agente con herramientas]]
+- [[#13. Ejecutar el agente Notifier y revisar sus trazas|13. Ejecutar el agente Notifier y revisar sus trazas]]
+  - [[#Interpretación de la traza|Interpretación de la traza]]
+- [[#14. Funcionamiento del Agent Loop con Tools|14. Funcionamiento del Agent Loop con Tools]]
+- [[#15. Sin SDK vs. con SDK|15. Sin SDK vs. con SDK]]
+- [[#16. Buenas prácticas|16. Buenas prácticas]]
+  - [[#Matices técnicos adicionales|Matices técnicos adicionales]]
+- [[#17. Memory y Sessions|17. Memory y Sessions]]
+  - [[#17.1. Comportamiento sin memoria|17.1. Comportamiento sin memoria]]
+  - [[#17.2. Gestión manual del historial|17.2. Gestión manual del historial]]
+  - [[#17.3. Gestión automática con SQLiteSession|17.3. Gestión automática con SQLiteSession]]
+  - [[#17.4. Memoria en RAM vs. persistencia en disco|17.4. Memoria en RAM vs. persistencia en disco]]
+  - [[#17.5. Memoria manual vs. Sessions|17.5. Memoria manual vs. Sessions]]
+  - [[#17.6. Context Window y crecimiento del historial|17.6. Context Window y crecimiento del historial]]
+- [[#18. Resumen de conceptos|18. Resumen de conceptos]]
+- [[#19. Fuentes y alcance|19. Fuentes y alcance]]
+
+## 1. Objetivos
+
+El laboratorio se divide en tres partes: creación y ejecución de un agente, incorporación de herramientas (Tools) y memoria (Memory). Este documento reúne las tres partes del laboratorio, incluida la gestión del historial mediante Memory y Sessions.
+
+Añadir herramientas a un agente para que pueda realizar acciones externas, no únicamente generar texto. En este laboratorio se utiliza Pushover para enviar notificaciones al teléfono móvil.
+
+La principal ventaja del SDK es que genera automáticamente la definición JSON de las herramientas a partir de funciones Python, evitando escribir manualmente el esquema de parámetros.
+
+## 2. Instalación
+
+```bash
+uv add openai-agents
+# Alternativa:
+pip install openai-agents
+```
+
+<!-- Notebook original: celda 3 (índice desde 0) -->
+```python
+# The imports
+
+import os
+import requests
+from dotenv import load_dotenv
+from openai.types.responses import ResponseTextDeltaEvent
+from agents import Agent, Runner, trace, function_tool, SQLiteSession
+load_dotenv(override=True)
+```
+
+El notebook carga las variables del fichero `.env` con `override=True`. Configura `OPENAI_API_KEY` para utilizar los modelos de OpenAI y no publiques el fichero de credenciales.
+
+**Importante:** `pip install agents` instala otro paquete, no OpenAI Agents SDK.
+
+## 3. Creación de un agente
+
+<!-- Notebook original: celda 5 (índice desde 0) -->
+```python
+
+# Make an agent with name, instructions, model
+
+agent = Agent(name="Jokester", instructions="You are a joke teller", model="gpt-5.4-mini")
+```
+
+| Parámetro | Descripción |
+|---|---|
+| `name` | Nombre identificativo del agente. |
+| `instructions` | System Prompt que define su comportamiento. |
+| `model` | Modelo LLM utilizado. |
+| `tools` | Herramientas disponibles (opcional). |
+
+Crear un agente no ejecuta una petición al LLM. Para modelos de otros proveedores puede ser necesaria configuración adicional.
+
+## 4. Ejecución del agente (Runner)
+
+<!-- Notebook original: celda 6 (índice desde 0) -->
+```python
+# Run the joke with Runner.run(agent, prompt)
+
+result = await Runner.run(agent, "Tell a joke about Autonomous AI Agents")
+```
+
+`Runner.run()` es asíncrona. Sin `await`, devuelve un objeto coroutine.
+
+### Agent Loop
+
+```mermaid
+flowchart TD
+    A[User Prompt] --> B[Runner]
+    B --> C[Agent]
+    C --> D[LLM]
+    D --> E{Necesita herramientas?}
+    E -->|Sí| F[Ejecutar Tool]
+    F --> D
+    E -->|No| G[Final Output]
+```
+
+El Runner gestiona las llamadas al modelo y las herramientas hasta obtener un resultado final o alcanzar una condición de parada. En el ejemplo sin herramientas solo se necesita una llamada al modelo.
+
+## 5. Obtención de resultados
+
+| Atributo o método | Descripción |
+|---|---|
+| `result.final_output` | Respuesta final del agente. |
+| `result.to_input_list()` | Elementos de entrada y salida en formato reutilizable. |
+
+<!-- Notebook original: celda 7 (índice desde 0) -->
+```python
+# Here is the final output
+
+print(result.final_output)
+```
+
+<!-- Notebook original: celda 8 (índice desde 0) -->
+```python
+# Here is the detail of the LLM calls
+
+result.to_input_list()
+```
+
+`to_input_list()` permite reutilizar el historial en posteriores ejecuciones.
+
+## 6. Observabilidad y Tracing
+
+Permite inspeccionar las llamadas al modelo, instrucciones, respuestas, herramientas y tiempos de ejecución.
+
+<!-- Notebook original: celda 10 (índice desde 0) -->
+```python
+with trace("Telling a joke"):
+    result = await Runner.run(agent, "Tell a joke about Autonomous AI Agents")
+print(result.final_output)
+```
+
+El SDK genera trazas por defecto cuando el tracing está habilitado. `with trace()` permite agruparlas e identificarlas con un nombre.
+
+Portal: [OpenAI Traces](https://platform.openai.com/traces).
+
+El tracing de OpenAI necesita una API Key de OpenAI para asociar las trazas a la cuenta, aunque se utilicen modelos de otros proveedores. Según la lección, el servicio de tracing es gratuito, independientemente del coste de las llamadas al modelo.
+
+| Plataforma | Descripción |
+|---|---|
+| OpenAI Traces | Observabilidad nativa. |
+| Langfuse | Observabilidad de aplicaciones LLM. |
+| MLflow | Seguimiento y evaluación de modelos y agentes. |
+| Custom Tracer | Implementación personalizada. |
+
+El tracing puede deshabilitarse por configuración o código. En entornos corporativos conviene revisar qué datos se exportan.
+
+En el apartado de ejecución del agente Notifier se muestra cómo inspeccionar también las llamadas a herramientas.
+
+## 7. Streaming
+
+Permite recibir la respuesta progresivamente mediante eventos, en lugar de esperar al resultado completo. La lección explica que se utiliza SSE (Server-Sent Events).
+
+<!-- Notebook original: celda 12 (índice desde 0) -->
+```python
+# Streaming
+
+result = Runner.run_streamed(agent, input="Please tell me 5 jokes about AI Agents.")
+async for event in result.stream_events():
+    if event.type == "raw_response_event" and isinstance(event.data, ResponseTextDeltaEvent):
+        print(event.data.delta, end="", flush=True)
+```
+
+| Característica | `run()` | `run_streamed()` |
+|---|---|---|
+| Respuesta | Completa | Progresiva |
+| `await` en la llamada | Sí | No |
+| `async for` para eventos | No | Sí |
+| Uso típico | Automatizaciones | Interfaces interactivas |
+
+## 8. Preparación de Pushover
+
+Instalar las dependencias adicionales si no están disponibles:
+
+```bash
+uv add requests python-dotenv
+# Alternativa:
+pip install requests python-dotenv
+```
+
+Pushover requiere un identificador de usuario y un token de aplicación. Se almacenan en variables de entorno, nunca directamente en el código.
+
+Ejemplo didáctico de configuración del fichero `.env`:
+
+```dotenv
+PUSHOVER_USER=tu_identificador
+PUSHOVER_TOKEN=tu_token
+```
+
+Si no se desea utilizar Pushover, se puede sustituir el envío de notificaciones por una escritura en un fichero local.
+
+El notebook comprueba la presencia de las variables y sus prefijos, sin mostrar los secretos. Los prefijos no acreditan que las credenciales sean válidas.
+
+<!-- Notebook original: celda 14 (índice desde 0) -->
+```python
+pushover_user = os.getenv("PUSHOVER_USER")
+pushover_token = os.getenv("PUSHOVER_TOKEN")
+pushover_url = "https://api.pushover.net/1/messages.json"
+
+if pushover_user:
+    if pushover_user.startswith("u"):
+        print("Pushover user found and looks good")
+    else:
+        print("Pushover user found but doesn't start with u")
+else:
+    print("Pushover user not found")
+
+if pushover_token:
+    if pushover_token.startswith("a"):
+        print("Pushover token found and looks good")
+    else:
+        print("Pushover token found but doesn't start with a")
+else:
+    print("Pushover token not found")
+```
+
+## 9. Creación de una función Python
+
+Antes de convertirla en una herramienta, podemos definir una función convencional:
+
+<!-- Notebook original: celda 15 (índice desde 0) -->
+```python
+# Remember this?
+
+def push(message):
+    print(f"Push: {message}")
+    payload = {"user": pushover_user, "token": pushover_token, "message": message}
+    requests.post(pushover_url, data=payload)
+```
+
+<!-- Notebook original: celda 16 (índice desde 0) -->
+```python
+push("HEY!!")
+```
+
+<!-- Notebook original: celda 17 (índice desde 0) -->
+```python
+push
+```
+
+Esta función puede invocarse directamente desde Python. El original imprime el mensaje y realiza la petición HTTP, pero no devuelve ni comprueba el estado HTTP. La celda `push` permite inspeccionar la función en Jupyter. La prueba `push("HEY!!")` envía una notificación real si las credenciales son válidas.
+
+## 10. Convertir una función en una Tool
+
+OpenAI Agents SDK proporciona el decorador `@function_tool`.
+
+<!-- Notebook original: celda 18 (índice desde 0) -->
+```python
+# Now this:
+
+@function_tool
+def push_tool(message: str) -> str:
+    """ Send the given message to the user as a push notification """
+    payload = {"user": pushover_user, "token": pushover_token, "message": message}
+    result = requests.post(pushover_url, data=payload).status_code
+    return f"Push sent with API status code {result}"
+```
+
+Los tres elementos importantes son:
+
+| Elemento | Función |
+|---|---|
+| `@function_tool` | Convierte la función en un objeto `FunctionTool`. |
+| Type hints | Permiten generar el esquema de los argumentos, por ejemplo `message: str`. |
+| Docstring | Describe la finalidad de la herramienta y sus argumentos para el modelo. |
+
+### ¿Qué es un decorador?
+
+Un decorador recibe una función y devuelve un objeto que puede envolverla, modificar su comportamiento o sustituirla.
+
+**Ejemplo didáctico adicional (no incluido en el notebook):** conceptualmente, estas dos expresiones son equivalentes:
+
+```python
+@function_tool
+def mi_tool(message: str) -> str:
+    """Devuelve el mensaje recibido."""
+    return message
+```
+
+```python
+def mi_tool(message: str) -> str:
+    """Devuelve el mensaje recibido."""
+    return message
+
+mi_tool = function_tool(mi_tool)
+```
+
+En este caso, el resultado no es una función Python convencional, sino un objeto `FunctionTool` que el SDK sabe gestionar.
+
+## 11. ¿Qué genera automáticamente el SDK?
+
+```mermaid
+flowchart TD
+    A[Funcion Python] --> B[Decorador function_tool]
+    C[Type hints] --> B
+    D[Docstring] --> B
+    B --> E[Objeto FunctionTool]
+    E --> F[Nombre y descripcion]
+    E --> G[JSON Schema de argumentos]
+    E --> H[Mecanismo de ejecucion]
+    E --> I[Agent]
+```
+
+El notebook inspecciona el objeto y su descripción en dos celdas. Además, el atributo `push_tool.params_json_schema` permite consultar el esquema, aunque no hay una celda dedicada a él en la versión consultada:
+
+<!-- Notebook original: celda 19 (índice desde 0) -->
+```python
+push_tool
+```
+
+<!-- Notebook original: celda 20 (índice desde 0) -->
+```python
+push_tool.description
+```
+
+Ejemplo conceptual simplificado del esquema JSON (no es una salida literal del notebook):
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "message": {
+      "type": "string",
+      "title": "Message"
+    }
+  },
+  "required": ["message"],
+  "additionalProperties": false
+}
+```
+
+El esquema describe los parámetros de entrada, no garantiza el formato de la salida ni el éxito de la operación externa.
+
+**Importante:** `push_tool("Hola")` no funciona como una llamada directa a la función original. Para probar la lógica de negocio directamente, podemos utilizar `push("Hola")`. El Runner se encarga de invocar la herramienta cuando el modelo la solicita.
+
+## 12. Crear un agente con herramientas
+
+<!-- Notebook original: celda 21 (índice desde 0) -->
+```python
+
+notifier = Agent(name="Notifier", model="gpt-5.4-mini", instructions="You notify the user upon request", tools=[push_tool])
+```
+
+El parámetro `tools` contiene la lista de herramientas que el modelo puede solicitar. Los demás parámetros se describen en el apartado 3.
+
+## 13. Ejecutar el agente Notifier y revisar sus trazas
+
+En Jupyter Notebook, donde se admite `await` directamente:
+
+<!-- Notebook original: celda 22 (índice desde 0) -->
+```python
+with trace("Pizza has arrived"):
+    result = await Runner.run(notifier, "Notify the user that the pizza is here")
+
+print(result.final_output)
+```
+
+**Nota adicional:** para un script Python convencional, las llamadas con `await` deben situarse dentro de una función `async def`, ejecutada mediante `asyncio.run(main())`. El notebook original no incluye ese script.
+
+### Interpretación de la traza
+
+En el portal OpenAI Traces (apartado 6) se puede inspeccionar la primera llamada al modelo, la solicitud de la herramienta, sus argumentos, el resultado HTTP y la respuesta final. En la demostración, el proceso completo tarda aproximadamente 2,5 segundos y la herramienta devuelve un estado HTTP 200.
+
+Revisar las trazas permite comprobar que la herramienta se ha utilizado realmente y detectar errores o comportamientos inesperados.
+
+## 14. Funcionamiento del Agent Loop con Tools
+
+```mermaid
+sequenceDiagram
+    participant U as Usuario
+    participant R as Runner
+    participant L as LLM
+    participant T as push_tool
+    participant P as Pushover
+    U->>R: Notifica que la pizza ha llegado
+    R->>L: Instrucciones, mensaje y herramientas
+    L-->>R: Tool call con message
+    R->>T: Ejecutar herramienta
+    T->>P: Enviar notificacion HTTP
+    P-->>T: HTTP 200
+    T-->>R: Resultado de la herramienta
+    R->>L: Resultado de la herramienta
+    L-->>R: Respuesta final
+    R-->>U: Confirmacion
+```
+
+El LLM decide qué herramienta solicitar y con qué argumentos. El SDK interpreta la petición, ejecuta la función Python y devuelve su resultado al modelo. El modelo no ejecuta directamente el código Python.
+
+## 15. Sin SDK vs. con SDK
+
+| Operación | Sin framework | OpenAI Agents SDK |
+|---|---|---|
+| Definir herramientas | Esquema JSON manual | `@function_tool` |
+| Definir parámetros | JSON manual | Type hints |
+| Describir herramienta | JSON manual | Docstring |
+| Ejecutar herramientas | Código de orquestación propio | `Runner` |
+| Gestionar Agent Loop | Implementación propia | Integrado |
+| Observabilidad | Implementación o integración propia | Tracing integrado |
+
+## 16. Buenas prácticas
+
+- Describir claramente las herramientas y sus argumentos.
+- Revisar las instrucciones y las trazas en lugar de asumir que el nombre del agente determina su comportamiento.
+- Probar la lógica de negocio de forma independiente.
+- Refinar los prompts de forma iterativa cuando el resultado no sea el esperado.
+- No mostrar ni registrar credenciales.
+
+### Matices técnicos adicionales
+
+La función del ejemplo utiliza `requests.post()`, que es una operación síncrona. El original no configura timeout ni comprueba explícitamente el éxito del envío; `push_tool` devuelve el código HTTP. Son aspectos a mejorar en producción, no modificaciones del código del instructor. Declarar una función con `async def` no convierte automáticamente una operación bloqueante en asíncrona. Para aplicaciones concurrentes conviene utilizar un cliente HTTP asíncrono o delegar la operación bloqueante a un hilo.
+
+En producción también conviene distinguir explícitamente los errores de envío y controlar las acciones externas que puedan tener efectos no deseados.
+
+## 17. Memory y Sessions
+
+La memoria conversacional permite mantener el contexto entre distintas llamadas a `Runner.run()`. En OpenAI Agents SDK, las sesiones (Sessions) ofrecen un mecanismo para gestionar este historial automáticamente.
+
+### 17.1. Comportamiento sin memoria
+
+Por defecto, dos llamadas independientes a `Runner.run()` no comparten el historial, aunque utilicen la misma instancia de `Agent`.
+
+<!-- Notebook original: celda 25 (índice desde 0) -->
+```python
+agent = Agent(name="Assistant", model="gpt-5.4-mini")
+```
+
+<!-- Notebook original: celda 26 (índice desde 0) -->
+```python
+response = await Runner.run(agent, "Hi there. My name is Ed.")
+print(response.final_output)
+```
+
+<!-- Notebook original: celda 27 (índice desde 0) -->
+```python
+response = await Runner.run(agent, "What's my name?")
+print(response.final_output)
+```
+
+Resultado esperado según la demostración: en la primera llamada el agente saluda a Ed; en la segunda no dispone de ese dato.
+
+| Elemento | ¿Se conserva entre llamadas independientes? |
+|---|---|
+| Nombre del agente | Sí |
+| Modelo | Sí |
+| Instrucciones | Sí |
+| Herramientas | Sí |
+| Historial de conversación | No, salvo que se gestione explícitamente |
+
+Dentro de una misma ejecución de `Runner.run()`, el Runner mantiene el contexto necesario para las sucesivas llamadas al modelo y a las herramientas. Una ejecución independiente comienza con una nueva entrada, salvo que se le proporcione el historial o un mecanismo de continuidad.
+
+### 17.2. Gestión manual del historial
+
+`Runner.run()` admite tanto un texto como una lista de elementos de conversación. Podemos utilizar `to_input_list()` para recuperar el historial de una ejecución anterior y añadir el nuevo mensaje.
+
+<!-- Notebook original: celda 29 (índice desde 0) -->
+```python
+response = await Runner.run(agent, "Hi there. My name is Ed.")
+print(response.final_output)
+```
+
+<!-- Notebook original: celda 30 (índice desde 0) -->
+```python
+response.to_input_list()
+```
+
+<!-- Notebook original: celda 31 (índice desde 0) -->
+```python
+next_input = response.to_input_list() + [{"role": "user", "content": "What's my name?"}]
+next_input
+```
+
+<!-- Notebook original: celda 32 (índice desde 0) -->
+```python
+response = await Runner.run(agent, next_input)
+print(response.final_output)
+```
+
+Resultado esperado: que el agente recuerde que el usuario se llama Ed (la redacción concreta puede variar).
+
+Representación conceptual simplificada de `next_input` (la estructura real de los elementos de respuesta puede ser más detallada):
+
+```text
+[
+    {"role": "user", "content": "Hola, me llamo Ed"},
+    {"role": "assistant", "content": "Hola Ed, encantado de conocerte"},
+    {"role": "user", "content": "¿Cómo me llamo?"},
+]
+```
+
+Las instrucciones del sistema siguen asociadas al agente y no es necesario añadirlas manualmente a esta lista. La aplicación puede guardar el historial en memoria, un fichero, un bucket S3 o una base de datos como MongoDB, y recuperarlo para la siguiente ejecución.
+
+```mermaid
+flowchart TD
+    A[Mensaje del usuario] --> B[Runner.run]
+    B --> C[LLM]
+    C --> D[Resultado]
+    D --> E[to_input_list]
+    E --> F[Historial almacenado]
+    F --> G[Agregar nuevo mensaje]
+    G --> B
+```
+
+### 17.3. Gestión automática con SQLiteSession
+
+El SDK permite automatizar la recuperación y el almacenamiento del historial utilizando `SQLiteSession`.
+
+<!-- Notebook original: celda 34 (índice desde 0) -->
+```python
+# This is created in-memory
+# For an on-disk memory, use SQLiteSession("12345", "memory.db")
+
+session = SQLiteSession("12346")
+```
+
+<!-- Notebook original: celda 35 (índice desde 0) -->
+```python
+response = await Runner.run(agent, "Hi there. My name is Ed.", session=session)
+print(response.final_output)
+```
+
+<!-- Notebook original: celda 36 (índice desde 0) -->
+```python
+response = await Runner.run(agent, "What's my name?", session=session)
+print(response.final_output)
+```
+
+Resultado esperado: que el agente recuerde que el usuario se llama Ed (la redacción concreta puede variar).
+
+El parámetro `session` se proporciona al Runner, no al crear el agente. En esta parte el notebook reutiliza la variable `agent` para el Assistant, sustituyendo al Jokester. El SDK recupera el historial de la sesión, incorpora la nueva entrada y almacena los elementos resultantes para futuras ejecuciones.
+
+```mermaid
+sequenceDiagram
+    participant U as Usuario
+    participant R as Runner
+    participant S as SQLiteSession
+    participant L as LLM
+    U->>R: Hola, me llamo Ed
+    R->>S: Recuperar historial
+    S-->>R: Historial vacío
+    R->>L: Mensaje del usuario
+    L-->>R: Hola Ed
+    R->>S: Guardar conversación
+    R-->>U: Hola Ed
+    U->>R: Cómo me llamo?
+    R->>S: Recuperar historial
+    S-->>R: Conversación anterior
+    R->>L: Historial y nuevo mensaje
+    L-->>R: Te llamas Ed
+    R->>S: Guardar nuevos elementos
+    R-->>U: Te llamas Ed
+```
+
+### 17.4. Memoria en RAM vs. persistencia en disco
+
+El comentario original de la celda 34 propone `SQLiteSession("12345", "memory.db")` para guardar el historial en disco; el ejemplo ejecutado utiliza `SQLiteSession("12346")` en memoria.
+
+| Característica | En memoria | En disco |
+|---|---|---|
+| Almacenamiento | RAM | Fichero SQLite |
+| Persiste tras finalizar el proceso | No | Sí, si se conserva el fichero |
+| Uso típico | Pruebas y notebooks | Conversaciones que deben recuperarse posteriormente |
+
+El identificador de sesión es una cadena que permite distinguir conversaciones. En una aplicación web puede asociarse a una conversación identificada mediante una cookie o un identificador de usuario. Para recuperar una conversación persistente deben utilizarse el mismo identificador y la misma base de datos.
+
+### 17.5. Memoria manual vs. Sessions
+
+| Característica | Gestión manual | SQLiteSession |
+|---|---|---|
+| Recuperar historial | Código propio | SDK |
+| Añadir nuevos mensajes | Código propio | SDK |
+| Almacenamiento | Elegido por la aplicación | SQLite |
+| Control del historial | Directo | Gestionado por el SDK |
+| Integración con Runner | Lista de elementos | `session=session` |
+
+La memoria descrita en esta lección es memoria conversacional o de corto plazo: el modelo recibe el contexto previo como entrada. No implica que el LLM aprenda nuevos conocimientos ni que modifique sus pesos. La persistencia en disco no convierte por sí sola el historial en memoria semántica de largo plazo.
+
+### 17.6. Context Window y crecimiento del historial
+
+Los modelos tienen una ventana de contexto finita. Al acumular mensajes, código, resultados de herramientas o documentos, aumenta el volumen de información que debe procesar el modelo.
+
+La lección plantea dos estrategias para gestionar historiales extensos:
+
+- **Truncamiento (truncation):** conservar únicamente los elementos recientes relevantes.
+- **Compactación (compaction):** resumir el historial anterior para reducir su tamaño y mantener la información esencial.
+
+El instructor indica que una conversación ordinaria puede no alcanzar el límite, pero que las aplicaciones de generación de código y los agentes que leen muchos ficheros pueden hacerlo con mayor facilidad. No se proporciona una implementación concreta de compactación en esta lección.
+
+Como consideración técnica adicional, conviene controlar el consumo de tokens, aislar las sesiones por usuario y conversación, proteger los datos almacenados y evitar truncar arbitrariamente pares de llamadas a herramientas y sus resultados.
+
+## 18. Resumen de conceptos
+
+Una Tool permite que un agente interactúe con sistemas externos. Con OpenAI Agents SDK basta con definir una función Python, describir sus argumentos mediante type hints y docstrings, aplicar `@function_tool` e incorporarla a `tools` del agente. El Runner gestiona la interacción entre el LLM y la herramienta.
+
+| Concepto | Función |
+|---|---|
+| `Agent` | Define el agente. |
+| `Runner` | Ejecuta y orquesta el agente. |
+| Agent Loop | Ciclo de interacción entre modelo y herramientas. |
+| `trace()` | Agrupa e identifica trazas. |
+| `final_output` | Obtiene la respuesta final. |
+| `to_input_list()` | Recupera elementos de la conversación. |
+| `run_streamed()` | Ejecuta el agente con streaming. |
+| `stream_events()` | Permite consumir eventos de ejecución. |
+| SSE | Mecanismo de transmisión progresiva de eventos. |
+| `Tool` | Permite realizar acciones externas. |
+| `@function_tool` | Convierte una función Python en una herramienta del SDK. |
+| `FunctionTool` | Objeto que encapsula la herramienta y su mecanismo de ejecución. |
+| Type hints | Describen los tipos de los argumentos. |
+| Docstring | Describe la finalidad y los argumentos de la herramienta. |
+| `params_json_schema` | Esquema JSON de los parámetros de entrada. |
+| Memory | Conservación del contexto conversacional entre ejecuciones. |
+| Session | Mecanismo de gestión del historial de conversación. |
+| `SQLiteSession` | Sesión con almacenamiento SQLite en memoria o disco. |
+| `session` | Parámetro del Runner para asociar una ejecución a una sesión. |
+| Context Window | Límite de contexto que puede procesar el modelo. |
+| Truncation | Reducción del historial conservando una selección de elementos. |
+| Compaction | Resumen del historial para reducir el contexto. |
+
+## 19. Fuentes y alcance
+
+- Código: [Ed Donner — 1_lab1.ipynb](https://github.com/ed-donner/agents/blob/main/2_openai/1_lab1.ipynb), rama `main`.
+- SHA del blob consultado: `ffc00661f5438b9691ec25082cff471c19d6f645`.
+- [Documentación oficial de OpenAI Agents SDK](https://openai.github.io/openai-agents-python/).
+- Explicaciones: documento Markdown adjunto y transcripciones de las tres partes del laboratorio.
+
+Las celdas de Python originales se reproducen con sus nombres, comentarios y prompts en inglés, identificadas por su índice (desde cero). Los diagramas, tablas, configuración de instalación y ejemplos conceptuales son material didáctico adicional. El ejercicio final del notebook propone implementar un proyecto de la semana 1 (por ejemplo, el digital twin o el checklist loop) con el SDK.
+
+Validación estática: se ha comprobado la sintaxis Python admitiendo `await` a nivel superior y la correspondencia de los enlaces del índice con los encabezados. No se han ejecutado celdas, llamadas a modelos ni notificaciones Pushover.

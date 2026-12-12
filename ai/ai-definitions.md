@@ -370,6 +370,8 @@ y puede decidir qué hacer a continuación.
 
 # Function Calling / Tool Calling
 
+Para ver un ejemplo en Python, consulta la sección «Convertir una función en una Tool» del Laboratorio 1 ([Obsidian](AI%20Engineer%20Agentic/OpenAI_Agents_SDK_Lab1_agents_execution_tools_memory.md#10.%20Convertir%20una%20función%20en%20una%20Tool) · [GitHub](AI%20Engineer%20Agentic/OpenAI_Agents_SDK_Lab1_agents_execution_tools_memory.md#10-convertir-una-función-en-una-tool)).
+
 **Tool Calling** es el mecanismo mediante el cual el modelo pide ejecutar una Tool.
 
 Ejemplo:
@@ -547,6 +549,8 @@ Por tanto, una definición muy sencilla sería:
 ---
 
 # Agent Loop
+
+Para ver un ejemplo en Python, consulta la sección «Funcionamiento del Agent Loop con Tools» del Laboratorio 1 ([Obsidian](AI%20Engineer%20Agentic/OpenAI_Agents_SDK_Lab1_agents_execution_tools_memory.md#14.%20Funcionamiento%20del%20Agent%20Loop%20con%20Tools) · [GitHub](AI%20Engineer%20Agentic/OpenAI_Agents_SDK_Lab1_agents_execution_tools_memory.md#14-funcionamiento-del-agent-loop-con-tools)).
 
 El **Agent Loop** es el ciclo que permite al agente trabajar de forma iterativa.
 
@@ -989,6 +993,8 @@ LLM
 
 # Memory
 
+Para ver un ejemplo en Python, consulta la sección «Memory y Sessions» del Laboratorio 1 ([Obsidian](AI%20Engineer%20Agentic/OpenAI_Agents_SDK_Lab1_agents_execution_tools_memory.md#17.%20Memory%20y%20Sessions) · [GitHub](AI%20Engineer%20Agentic/OpenAI_Agents_SDK_Lab1_agents_execution_tools_memory.md#17-memory-y-sessions)).
+
 La **Memory** permite que un Agent conserve determinada información entre interacciones.
 
 Por ejemplo:
@@ -1301,6 +1307,8 @@ Supervisor:
 
 # Guardrails
 
+El [Laboratorio 3](AI%20Engineer%20Agentic/OpenAI_Agents_SDK_Lab3_models_outputs_guardrails_sndx_mcp.md) muestra un ejemplo de guardrail de salida y cómo interpretar el resultado de la comprobación.
+
 Los **Guardrails** son reglas que limitan lo que un Agent puede hacer.
 
 Esto es especialmente importante en operaciones.
@@ -1369,6 +1377,8 @@ Agent decides → Agent executes
 ---
 
 # Structured Output
+
+El [Laboratorio 4](AI%20Engineer%20Agentic/OpenAI_Agents_SDK_Lab4_Deep_Research.md) aplica salidas estructuradas con Pydantic para definir un plan de búsquedas.
 
 **Structured Output** significa pedir al LLM que responda en un formato definido.
 
