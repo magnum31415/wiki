@@ -25,7 +25,7 @@
 - [OpenCode — Plantilla AGENTS.md](ai/OpenCode/templates/AGENTS.md)
 - [OpenCode — Plantilla MEMORY.md](ai/OpenCode/templates/MEMORY.md)
 - [OpenCode — Plantilla de Skill](ai/OpenCode/templates/skills/SKILL.md)
-- [IA responsable (AI-900)](ai901/azure-concepts.md)
+- [IA responsable en Azure](ai/AI-901%20%20Azure%20AI%20Fundamentals/azure-concepts.md)
 - [macOS — entorno con Multipass](mac/multipass.md)
 - [Zabbix](zabbix/readme.md)
 - [Opciones financieras](finance/options.md)

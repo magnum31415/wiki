@@ -57,7 +57,25 @@ El laboratorio profundiza en cinco temas: proveedores de modelos alternativos, s
 
 El instructor prefiere código para procesos que requieren previsibilidad y herramientas para tareas autónomas. Su opinión crítica sobre handoffs y guardrails nativos es una preferencia arquitectónica, no una prohibición técnica.
 
+**Resumen del apartado**
+
+| Componente | Responsabilidad |
+|---|---|
+| `Runner.run()` | Ejecuta un agente; el código puede controlar la secuencia de ejecuciones. |
+| `as_tool()` | Expone un agente como herramienta y devuelve el resultado al agente que lo invoca. |
+| `handoffs` | Permite transferir el control a otro agente. |
+
 ## 2. Preparación del entorno
+
+### Diagrama resumen del apartado
+
+```mermaid
+flowchart TD
+    A[.env] --> B[load_dotenv override=True]
+    B --> C[Variables de entorno]
+    C --> D[Comprobación de API Keys]
+    D --> E[SDK listo para ejecutarse]
+```
 
 ### 2.1. Imports y variables de entorno
 
@@ -108,7 +126,28 @@ else:
 
 Las claves de los proveedores alternativos son opcionales para seguir la explicación, pero necesarias si se ejecutan las celdas que usan esos proveedores. El código original imprime prefijos; como buena práctica adicional, evitar registrar incluso fragmentos de credenciales en producción.
 
+**Resumen del apartado**
+
+| Componente | Responsabilidad |
+|---|---|
+| `load_dotenv(override=True)` | Carga las variables de `.env`, sustituyendo las existentes. |
+| `os.getenv()` | Recupera una variable de entorno, como una clave API. |
+| `AsyncOpenAI` | Cliente asíncrono para comunicarse con una API compatible. |
+| `BaseModel` y `Field` | Definen y describen modelos de datos Pydantic. |
+| `Agent`, `Runner` y `trace` | Definen agentes, gestionan su ejecución y registran trazas. |
+
 ## 3. Utilizar modelos de otros proveedores
+
+### Diagrama resumen del apartado
+
+```mermaid
+flowchart TD
+    A[Base URL compatible] --> B[AsyncOpenAI]
+    B --> C[OpenAIChatCompletionsModel]
+    C --> D[Agent]
+    D --> E[Runner.run]
+    E --> F[Proveedor remoto]
+```
 
 En el laboratorio anterior se usaban tres agentes con diferentes estilos y el mismo modelo. Ahora los tres comparten las instrucciones y utilizan modelos distintos.
 
@@ -174,7 +213,31 @@ flowchart TD
     D --> E[Proveedor remoto]
 ```
 
+**Resumen del apartado**
+
+| Componente | Responsabilidad |
+|---|---|
+| `base_url` | Identifica el endpoint del proveedor. |
+| `api_key` | Proporciona las credenciales de acceso al proveedor. |
+| `AsyncOpenAI` | Configura el cliente asíncrono de comunicación. |
+| `OpenAIChatCompletionsModel` | Adapta un modelo y su cliente al SDK de agentes. |
+| `Agent(model=...)` | Asocia el modelo seleccionado al agente. |
+
 ## 4. Proyecto SDR multimodelo
+
+### Diagrama resumen del apartado
+
+```mermaid
+flowchart TD
+    A[Sales Manager] --> B[Gemini Sales Agent]
+    A --> C[Kimi Sales Agent]
+    A --> D[GPT-OSS Sales Agent]
+    B --> E[Evaluación]
+    C --> E
+    D --> E
+    E --> F[send_email_tool]
+    F --> G[SMTP o Pushover]
+```
 
 ### 4.1. Agents as Tools
 
@@ -190,7 +253,7 @@ tool3 = sales_agent3.as_tool(tool_name="sales_agent3", tool_description=descript
 
 ### 4.2. Comunicaciones mediante messenger.py
 
-Para revisar el flujo original de comunicaciones del proyecto SDR, consulta [el Laboratorio 2](OpenAI_Agents_SDK_Lab2_SDR_Orquestacion.md), sección «Envío de correo y alternativa Pushover».
+Para revisar el flujo original de comunicaciones del proyecto SDR, consulta [el Laboratorio 2](Agentic_AI_Week2_SDK_Lab2_SDR_Orquestacion.md), sección «Envío de correo y alternativa Pushover».
 
 ```python
 from messenger import send_email, push
@@ -290,7 +353,31 @@ En [OpenAI Traces](https://platform.openai.com/traces) se comprueban las llamada
 
 No es un benchmark ni prueba de superioridad general de Kimi. El criterio fue la selección del manager, no conversiones comerciales reales. La concurrencia depende de las decisiones del modelo y del runtime.
 
+**Resumen del apartado**
+
+| Componente | Responsabilidad |
+|---|---|
+| `sales_agent1`, `sales_agent2`, `sales_agent3` | Generan borradores con diferentes modelos. |
+| `as_tool()` | Expone los agentes redactores como herramientas. |
+| `send_message()` | Selecciona el canal de comunicación según `USE_EMAIL`. |
+| `@function_tool` | Expone la función de envío al agente. |
+| `sales_manager` | Coordina los redactores, selecciona el correo y solicita su envío. |
+| `Runner.run()` | Ejecuta el flujo del manager. |
+| `trace()` | Agrupa las operaciones para su inspección. |
+
 ## 5. Structured Outputs
+
+### Diagrama resumen del apartado
+
+```mermaid
+flowchart TD
+    A[Clase Pydantic] --> B[JSON Schema]
+    B --> C[output_type del Agent]
+    C --> D[Runner.run]
+    D --> E[LLM]
+    E --> F[Salida estructurada]
+    F --> G[result.final_output]
+```
 
 Una salida estructurada permite que la aplicación obtenga un objeto con campos definidos en vez de interpretar texto libre. El modelo produce una representación estructurada y el SDK la transforma en un objeto Python validado. El esquema se comunica al modelo mediante los mecanismos de la API; la explicación del curso lo simplifica como JSON e instrucciones en el prompt.
 
@@ -369,7 +456,32 @@ En proveedores que implementan decodificación restringida, durante la generaci�
 
 Un booleano válido puede contener una clasificación incorrecta. También pueden existir rechazos, errores o respuestas incompletas. El instructor aconseja esquemas sencillos y poco anidados, y transformar posteriormente los objetos mediante código. Para recuentos exactos suele ser preferible lógica determinista cuando resulte posible.
 
+**Resumen del apartado**
+
+| Componente | Responsabilidad |
+|---|---|
+| `BaseModel` | Define la estructura del modelo de datos. |
+| `Field(description=...)` | Añade una descripción semántica al campo; no garantiza la veracidad. |
+| `model_json_schema()` | Genera el JSON Schema del modelo Pydantic. |
+| `output_type=EmailReview` | Especifica el tipo de salida esperado del agente Checker. |
+| `result.final_output` | Contiene el objeto Pydantic resultante de una ejecución correcta. |
+| Constrained Decoding | Restringe la generación a continuaciones compatibles con el esquema cuando el proveedor lo soporta. |
+| Validación semántica | Comprueba el contenido; no queda garantizada por la validez estructural. |
+
 ## 6. Guardrails
+
+### Diagrama resumen del apartado
+
+```mermaid
+flowchart TD
+    A[Entrada] --> B[Input Guardrail]
+    B --> C[Agent / Tools]
+    C --> D[Salida final]
+    D --> E[Output Guardrail]
+    E --> F{Tripwire?}
+    F -->|No| G[Resultado aceptado]
+    F -->|Sí| H[Excepción / bloqueo]
+```
 
 Son controles para evitar entradas, salidas o acciones de herramientas no deseadas. Pueden implementarse con lógica Python, llamadas a LLM o una combinación. El instructor considera esenciales estos controles, pero prefiere implementarlos explícitamente cuando la abstracción del SDK no aporta valor suficiente.
 
@@ -476,7 +588,32 @@ flowchart TD
 
 Para acciones externas, validar antes de ejecutar, limitar permisos y comprobar resultados reales. Un guardrail de salida no impide retroactivamente un envío ya realizado. Las revisiones con LLM son probabilísticas; complementar con controles deterministas cuando exista una regla objetiva.
 
+**Resumen del apartado**
+
+| Componente | Responsabilidad |
+|---|---|
+| Input Guardrail | Controla la entrada del primer agente de una ejecución. |
+| Output Guardrail | Controla la salida final del último agente de una ejecución. |
+| Tool Guardrail | Controla las invocaciones de herramientas compatibles. |
+| `@output_guardrail` | Registra una función de control de salida. |
+| `checker` | Evalúa el correo y devuelve una revisión estructurada. |
+| `GuardrailFunctionOutput` | Devuelve información sobre la validación y el estado del tripwire. |
+| `tripwire_triggered` | Interrumpe la ejecución mediante una excepción si se activa. |
+| Control explícito con Python | Permite ordenar la generación, validación y acciones mediante código; la validación debe preceder a efectos externos. |
+
 ## 7. Sandbox Agents (opcional)
+
+### Diagrama resumen del apartado
+
+```mermaid
+flowchart TD
+    A[Host: code/] --> B[Manifest / LocalDir]
+    C[Host: output/] --> D[SandboxPathGrant]
+    B --> E[Sandbox Workspace]
+    D --> E
+    E --> F[SandboxAgent Engineer]
+    F --> G[Lee, corrige y escribe archivos]
+```
 
 Sandbox Agents proporciona un entorno de ejecución con workspace donde un agente puede leer y editar archivos, ejecutar comandos y generar artefactos. En la lección se presenta como funcionalidad beta para macOS, Linux o Windows con WSL2; la API puede cambiar. Se utiliza un sandbox local, aunque el concepto admite entornos remotos.
 
@@ -571,7 +708,33 @@ Según la transcripción, `orders.py` agrupa pedidos por cliente, pero asigna la
 
 El instructor observó dificultades de rutas durante la ejecución, resueltas por el agente. Conviene verificar los archivos resultantes y ejecutar pruebas unitarias antes de aceptar cambios. No se ha reproducido esa ejecución en este documento.
 
+**Resumen del apartado**
+
+| Componente | Responsabilidad |
+|---|---|
+| `Manifest` | Describe el workspace del sandbox. |
+| `LocalDir` | Incorpora un directorio local al workspace. |
+| `SandboxPathGrant` | Concede acceso adicional a una ruta del host. |
+| `Capabilities.default()` | Configura las capacidades predeterminadas. |
+| `UnixLocalSandboxClient()` | Selecciona el backend local del sandbox. |
+| `SandboxRunConfig` | Configura el entorno de ejecución del sandbox. |
+| `RunConfig` | Contiene la configuración de la ejecución. |
+| `SandboxAgent` | Define el agente que trabaja en el sandbox. |
+
 ## 8. MCP: Model Context Protocol (opcional)
+
+### Diagrama resumen del apartado
+
+```mermaid
+sequenceDiagram
+    participant U as Usuario
+    participant A as Agent
+    participant M as MCP Server
+    U->>A: Pregunta
+    A->>M: Descubre / usa tools
+    M-->>A: Documentación o datos
+    A-->>U: Respuesta enriquecida
+```
 
 MCP permite conectar herramientas expuestas por otros sistemas a un agente sin implementar manualmente cada integración. El ejemplo usa Context7 de Upstash para consultar documentación técnica que puede ser posterior al conocimiento del modelo.
 
@@ -637,12 +800,32 @@ En la traza de la demostración aparecen dos operaciones: resolver el identifica
 
 Como consideración adicional, consultar documentación no garantiza que la respuesta sea correcta; verificar versiones y contenido y tratar resultados externos como datos no confiables.
 
+**Resumen del apartado**
+
+| Componente | Responsabilidad |
+|---|---|
+| `MCPServerStreamableHttp` | Gestiona la conexión con el servidor MCP mediante Streamable HTTP. |
+| `params` | Configura la URL y el timeout. |
+| `async with` | Gestiona el ciclo de vida de la conexión. |
+| `mcp_servers=[server]` | Pone las herramientas del servidor MCP a disposición del agente. |
+| Context7 | Proporciona acceso a documentación técnica. |
+| `Runner.run()` | Ejecuta el agente, que puede utilizar las herramientas MCP durante la consulta. |
+
 ## 9. Ejercicios propuestos
 
 - Probar diferentes proveedores y modelos.
 - Añadir guardrails de entrada y salida, tanto nativos como explícitos.
 - Generar el correo mediante Structured Outputs, por ejemplo con asunto, cuerpo y firma.
 - Experimentar opcionalmente con Sandbox Agents y Context7.
+
+**Resumen del apartado**
+
+| Componente | Responsabilidad |
+|---|---|
+| Modelos alternativos | Practicar la integración de diferentes proveedores. |
+| Guardrails | Comparar controles nativos y explícitos. |
+| Structured Outputs | Practicar la generación de correos con campos definidos. |
+| Sandbox y Context7 | Experimentar con entornos de ejecución y herramientas externas. |
 
 ## 10. Resumen de conceptos
 

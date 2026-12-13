@@ -41,11 +41,29 @@
 
 ## 1. Objetivo del proyecto
 
+**Diagrama visual del apartado**
+
+```mermaid
+flowchart LR
+    A[Contacto comercial] --> B[Redactar propuestas]
+    B --> C[Seleccionar correo]
+    C --> D[Enviar correo]
+```
+
 Construir un sistema de agentes de IA que automatice el contacto comercial con clientes potenciales (*automated sales outreach*).
 
 Un **SDR (Sales Development Representative)** es un representante de desarrollo comercial. En este proyecto se automatiza parte de su trabajo mediante agentes capaces de redactar correos comerciales, seleccionar la mejor propuesta y enviarla.
 
 El objetivo técnico es aprender a orquestar varios agentes utilizando OpenAI Agents SDK y comparar distintos mecanismos de colaboración.
+
+
+**Resumen del apartado — Componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| SDR | Representante de desarrollo comercial. |
+| Sales outreach | Contacto con clientes potenciales. |
+| OpenAI Agents SDK | Coordina los agentes que redactan, seleccionan y envían correos. |
 
 ## 2. Arquitectura del sistema multiagente
 
@@ -65,6 +83,16 @@ flowchart TD
 
 Diagrama conceptual de la introducción. La implementación posterior confirma tres agentes redactores; véanse los apartados 10 a 13.
 
+
+**Resumen del apartado — Componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| Orquestador | Coordina la generación y selección de propuestas. |
+| Agentes SDR | Generan tres borradores con estilos distintos. |
+| Selector | Evalúa las propuestas y elige una. |
+| Canal de envío | Entrega el mensaje seleccionado. |
+
 ## 3. Orquestación mediante código
 
 La aplicación Python controla explícitamente qué agentes se ejecutan, en qué orden y cómo se intercambian los resultados.
@@ -83,7 +111,34 @@ El código establece el flujo de trabajo. Los agentes generan resultados, pero n
 
 La orquestación mediante código no implica que las respuestas de los LLM sean deterministas: lo que se controla explícitamente es el flujo.
 
+
+**Resumen del apartado — Componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| Python | Define el orden y las dependencias del flujo. |
+| `Runner.run()` | Ejecuta cada agente. |
+| `final_output` | Proporciona el resultado que Python puede transferir a la siguiente fase. |
+
 ## 4. Orquestación mediante LLM
+
+**Diagrama visual del apartado**
+
+```mermaid
+flowchart TD
+    subgraph T[Agents as Tools]
+      direction LR
+      A[Agente principal] -->|Delegar| B[Especialista]
+      B -->|Resultado| A
+    end
+    subgraph H[Handoffs]
+      direction LR
+      C[Agente inicial] ==>|Transferir control| D[Agente receptor]
+      D --> E[Respuesta final]
+    end
+```
+
+Esquema conceptual del patrón; las decisiones del modelo no garantizan la secuencia ni el éxito de las acciones.
 
 El LLM participa en las decisiones sobre qué agente utilizar y cómo avanzar en la resolución de una tarea.
 
@@ -119,7 +174,29 @@ flowchart LR
 
 La diferencia fundamental es que con Agents as Tools el agente principal conserva el control, mientras que con Handoffs se transfiere a otro agente. Los diagramas son ilustraciones conceptuales, no código del laboratorio.
 
+
+**Resumen del apartado — Componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| LLM | Decide qué herramienta o transferencia solicitar. |
+| `as_tool()` | Delega una subtarea y devuelve el resultado al agente principal. |
+| `handoffs` | Permite transferir el control a otro agente. |
+| Runner | Gestiona las interacciones durante la ejecución. |
+
 ## 5. Comparativa de técnicas de orquestación
+
+**Diagrama visual del apartado**
+
+```mermaid
+flowchart TD
+    P[Patrones de orquestación] --> C[Código Python]
+    P --> T[Agents as Tools]
+    P --> H[Handoffs]
+    C --> C1[Secuencia explícita]
+    T --> T1[Delegación con retorno]
+    H --> H1[Transferencia de control]
+```
 
 | Característica | Mediante código | Agents as Tools | Handoffs |
 |---|---|---|---|
@@ -132,7 +209,29 @@ La diferencia fundamental es que con Agents as Tools el agente principal conserv
 
 La lección recomienda considerar primero la orquestación mediante código cuando sea suficiente para resolver el problema. No establece una clasificación cuantitativa entre Agents as Tools y Handoffs.
 
+
+**Resumen del apartado — Componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| Código | Prioriza el control explícito del flujo. |
+| Agents as Tools | Prioriza la delegación con retorno al agente principal. |
+| Handoffs | Permite que otro agente asuma el control. |
+
 ## 6. Qué ocurre internamente
+
+**Diagrama visual del apartado**
+
+```mermaid
+flowchart TD
+    A[Runner y SDK] --> B[Mensajes e instrucciones]
+    B --> C[LLM]
+    C --> D{Resultado del modelo}
+    D -->|Solicita acción| E[SDK coordina la interacción]
+    E --> B
+    D -->|Respuesta final| F[Resultado]
+    A -. Registro .-> T[Tracing]
+```
 
 La colaboración entre agentes se basa en llamadas a modelos LLM, mensajes, instrucciones y contexto conversacional. El framework facilita la gestión de esos elementos y la coordinación entre llamadas.
 
@@ -140,7 +239,30 @@ No se debe interpretar la colaboración como una capacidad independiente de los 
 
 El tracing permite inspeccionar qué mensajes se envían, cómo se utilizan los agentes y qué resultados se producen. Esto ayuda a comprender y depurar la orquestación.
 
+
+**Resumen del apartado — Componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| Agent | Agrupa instrucciones, modelo y configuración. |
+| LLM | Procesa mensajes y decide respuestas o acciones. |
+| SDK | Gestiona las interacciones entre llamadas. |
+| Tracing | Permite inspeccionar mensajes, acciones y resultados. |
+
 ## 7. Buenas prácticas y evaluación
+
+**Diagrama visual del apartado**
+
+```mermaid
+flowchart TD
+    A[Empezar con un agente] --> B{¿Satisface el objetivo?}
+    B -->|Sí| C[Conservar arquitectura]
+    B -->|No| D[Dividir responsabilidades si procede]
+    D --> E[Evaluar resultados]
+    C --> E
+    E --> F[Métricas comerciales]
+    F --> G[Iterar según evidencia]
+```
 
 El instructor reconoce dos simplificaciones deliberadas del laboratorio:
 
@@ -150,6 +272,16 @@ El instructor reconoce dos simplificaciones deliberadas del laboratorio:
 La métrica comercial mencionada en la lección es la tasa de apertura de correos. La evaluación cuantitativa permitiría determinar si la automatización funciona realmente y comparar alternativas.
 
 Como principio general, conviene elegir la arquitectura más sencilla que satisfaga el objetivo y validar los resultados mediante criterios medibles, no únicamente mediante la apariencia de calidad del texto generado.
+
+
+**Resumen del apartado — Componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| Agente único | Punto de partida recomendado si satisface el objetivo. |
+| Descomposición multiagente | Se introduce cuando existe una necesidad concreta. |
+| Tasa de apertura | Métrica comercial citada en la lección. |
+| Evaluación cuantitativa | Contrasta la eficacia real de las alternativas. |
 
 ## 8. Resumen de conceptos
 
@@ -170,6 +302,20 @@ Como principio general, conviene elegir la arquitectura más sencilla que satisf
 Resumen de la transcripción facilitada de la semana 2, día 2, previa al laboratorio del proyecto SDR. La introducción presenta los objetivos y las técnicas de orquestación. La implementación se desarrolla en los apartados siguientes; la evaluación comercial sigue fuera del alcance del laboratorio. Las explicaciones comparativas y los diagramas son material didáctico complementario. El índice utiliza Wikilinks de Obsidian con los nombres exactos de los encabezados.
 
 ## 10. Laboratorio 2: preparación del entorno
+
+**Diagrama visual del apartado**
+
+```mermaid
+flowchart TD
+    A[Dependencias Python] --> B[Imports]
+    C[Archivo .env] --> D[load_dotenv]
+    D --> E[Configuración de credenciales]
+    B --> F[Entorno preparado]
+    E --> F
+    F --> G{USE_EMAIL}
+    G -->|Verdadero| H[SMTP]
+    G -->|Falso| I[Pushover]
+```
 
 El laboratorio implementa el proyecto SDR para ComplAI, una empresa ficticia que ofrece un SaaS para facilitar el cumplimiento de SOC 2 y la preparación de auditorías. Se divide en tres fases: comunicaciones, orquestación mediante código y orquestación mediante LLM (Tools y Handoffs).
 
@@ -333,7 +479,49 @@ flowchart TD
     E --> F[Pushover]
 ```
 
+
+**Resumen del apartado — Componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `load_dotenv(override=True)` | Carga las variables de entorno y permite sustituir valores existentes. |
+| `MODEL_NAME` | Identifica el modelo utilizado por los agentes. |
+| EmailMessage | Construye el correo con texto y HTML. |
+| smtplib.SMTP | Conecta con el servidor SMTP. |
+| `starttls() / login()` | Negocia TLS y autentica la sesión SMTP. |
+| `requests.post()` | Envía la petición HTTP a Pushover. |
+| `USE_EMAIL` | Selecciona el canal por configuración, no por reintento automático. |
+| `send_message()` | Unifica la interfaz de comunicación. |
+
 ## 11. Orquestación mediante código: implementación
+
+**Diagrama visual del apartado**
+
+```mermaid
+flowchart TD
+    subgraph P[Python controla el flujo]
+      M[Mensaje común] --> G[asyncio.gather]
+      G --> A[SDR profesional]
+      G --> B[SDR humorístico]
+      G --> C[SDR ejecutivo]
+      A --> J[Recopilar final_output]
+      B --> J
+      C --> J
+      J --> S[Runner.run: selector]
+    end
+    S --> K{Variante del laboratorio}
+    K -->|Sales Picker| O[Correo seleccionado]
+    K -->|Sales Sender| T[Solicitar send_email_tool]
+    T --> R[Resultado de la operación]
+    classDef control fill:#e8eefb,stroke:#3674db,color:#172b4d
+    classDef agent fill:#efe8ff,stroke:#8055cc,color:#302050
+    classDef action fill:#e5f4e9,stroke:#24934b,color:#164b2b
+    class M,G,J control
+    class A,B,C,S agent
+    class O,T,R action
+```
+
+Esquema de las dos variantes: selección y selección con envío.
 
 ### 11.1. Creación de tres agentes SDR
 
@@ -365,6 +553,14 @@ sales_agent3 = Agent(name="Executive Sales Agent", instructions=instructions3, m
 
 ### 11.2. Prueba individual con streaming
 
+```mermaid
+flowchart LR
+    A[Runner.run_streamed] --> B[stream_events]
+    B --> C{ResponseTextDeltaEvent}
+    C -->|Sí| D[Imprimir delta]
+    C -->|No| E[Continuar leyendo eventos]
+```
+
 ```python
 result = Runner.run_streamed(sales_agent1, input="Write a cold sales email")
 async for event in result.stream_events():
@@ -373,6 +569,24 @@ async for event in result.stream_events():
 ```
 
 ### 11.3. Ejecución concurrente con asyncio.gather
+
+```mermaid
+flowchart TD
+    subgraph S[Secuencial: aproximadamente 10 s]
+      direction LR
+      A[SDR 1: 2 s] --> B[SDR 2: 5 s] --> C[SDR 3: 3 s]
+    end
+    subgraph P[Concurrente: aproximadamente 5 s]
+      D[asyncio.gather] --> E[SDR 1: 2 s]
+      D --> F[SDR 2: 5 s]
+      D --> G[SDR 3: 3 s]
+      E --> H[Resultados]
+      F --> H
+      G --> H
+    end
+```
+
+Ejemplo hipotético con operaciones I/O independientes; no corresponde a una medición del laboratorio.
 
 ```python
 message = "Write a cold sales email"
@@ -495,6 +709,17 @@ Esta sigue siendo una orquestación principalmente mediante código: Python cont
 
 ### 11.6. require_tool: uso obligatorio de herramientas
 
+```mermaid
+flowchart TD
+    A[ModelSettings] --> B[tool_choice required]
+    B --> C[LLM solicita una herramienta]
+    C --> D[SDK ejecuta la llamada]
+    D --> E[Comprobar resultado real]
+    E --> F[Control de duplicados y errores]
+```
+
+La obligación se refiere a la solicitud de herramienta, no a la entrega del correo.
+
 En la transcripción (parte 2 del laboratorio), el instructor utiliza una variable llamada `require_tool` para configurar el agente Sales Sender. No es una función ni un parámetro independiente del SDK: es una instancia de `ModelSettings` que se pasa mediante `model_settings`.
 
 ```python
@@ -517,7 +742,43 @@ La misma instancia de Sales Sender se reutiliza en la arquitectura con Handoffs 
 
 Fuente: transcripción del laboratorio 2, parte 2 (`Texto pegado(4).txt`), fragmento sobre `require_tool` y `tool_choice="required"`. La tabla y las advertencias son aclaraciones técnicas adicionales; no se han ejecutado los ejemplos contra el SDK.
 
+
+**Resumen del apartado — Componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `instructions1 / 2 / 3` | Definen estilos diferentes para los tres redactores. |
+| `Runner.run_streamed()` | Permite consumir eventos de respuesta progresivamente. |
+| `asyncio.gather()` | Ejecuta las tres coroutines concurrentemente y conserva el orden de resultados. |
+| `trace()` | Agrupa las ejecuciones relacionadas. |
+| `result.final_output` | Recupera el resultado de cada agente. |
+| Sales Picker | Selecciona el mejor borrador. |
+| Sales Sender | Selecciona y solicita el envío. |
+| `@function_tool` | Adapta la función Python a una herramienta. |
+| `params_json_schema` | Expone el esquema de argumentos de la herramienta. |
+| `ModelSettings(tool_choice="required")` | Exige solicitar una herramienta en la decisión a la que se aplica, sin garantizar éxito ni envío único. |
+
 ## 12. Orquestación mediante LLM: Agents as Tools
+
+**Diagrama visual del apartado**
+
+```mermaid
+flowchart TD
+    U[Python: una llamada explícita al Runner] --> M[Sales Manager]
+    M <-->|as_tool: tarea y resultado| A[SDR profesional]
+    M <-->|as_tool: tarea y resultado| B[SDR humorístico]
+    M <-->|as_tool: tarea y resultado| C[SDR ejecutivo]
+    M <-->|Tool y resultado| T[send_email_tool]
+    M --> R[Respuesta final]
+    classDef manager fill:#efe8ff,stroke:#8055cc,color:#302050
+    classDef worker fill:#e8eefb,stroke:#3674db,color:#172b4d
+    classDef action fill:#e5f4e9,stroke:#24934b,color:#164b2b
+    class M manager
+    class A,B,C worker
+    class T,R action
+```
+
+Esquema conceptual del patrón; las decisiones del modelo no garantizan la secuencia ni el éxito de las acciones.
 
 ### 12.1. Convertir agentes en herramientas con as_tool
 
@@ -604,6 +865,19 @@ sequenceDiagram
 
 En las trazas de la demostración, los tres escritores se ejecutaron concurrentemente y después se utilizó la herramienta de envío. Es un resultado observado, no una garantía de esta arquitectura.
 
+
+**Resumen del apartado — Componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `Agent.as_tool()` | Expone un agente especializado como herramienta. |
+| `tool_name / tool_description` | Identifican la herramienta y describen su uso. |
+| tools | Lista las herramientas disponibles para Sales Manager. |
+| task | Indica los pasos deseados mediante lenguaje natural. |
+| Sales Manager | Decide la invocación, selección y envío. |
+| `Runner.run()` | Inicia el flujo; puede implicar múltiples llamadas internas. |
+| `draw_graph()` | Visualiza la configuración de los agentes. |
+
 ## 13. Orquestación mediante LLM: Handoffs
 
 ### 13.1. Transferencia de control a Sales Sender
@@ -664,7 +938,33 @@ flowchart TD
 
 El instructor prefiere Agents as Tools por su experiencia con el laboratorio; esa preferencia no constituye una comparación cuantitativa de fiabilidad entre patrones.
 
+
+**Resumen del apartado — Componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `handoffs=[sales_sender]` | Habilita la transferencia de control al agente de envío. |
+| Sales Manager | Coordina la generación de borradores. |
+| Sales Sender | Asume el control tras el handoff y selecciona el correo. |
+| `send_email_tool` | Realiza la acción de envío. |
+| `tool_choice="required"` | Obliga a solicitar una herramienta cuando se aplica la configuración. |
+| `Runner.run()` | Mantiene la ejecución durante la transferencia. |
+
 ## 14. Comparativa práctica y flujos híbridos
+
+**Diagrama visual del apartado**
+
+```mermaid
+flowchart TD
+    A[Python: fase 1] --> B[Agente: decisión o resultado]
+    B --> C[Salida estructurada]
+    C --> D[Python: validar campos]
+    D --> E{Reglas de negocio}
+    E -->|Aceptado| F[Siguiente fase]
+    E -->|Rechazado| G[Gestionar incumplimiento]
+```
+
+Esquema conceptual de un flujo híbrido; no implementado en este laboratorio.
 
 | Aspecto | Código | Agents as Tools | Handoffs |
 |---|---|---|---|
@@ -681,7 +981,30 @@ La lección presenta otra técnica de orquestación por código: pedir al modelo
 
 La orquestación por código facilita controlar procesos de negocio definidos. La orquestación por LLM resulta útil cuando la autonomía para planificar y elegir acciones es parte central del producto, como en los agentes de programación. Pueden combinarse ambos enfoques.
 
+
+**Resumen del apartado — Componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| Python | Controla las fases y aplica reglas explícitas. |
+| LLM | Aporta decisiones o resultados dentro de las fases. |
+| Structured Outputs | Proporciona datos ajustados a un esquema para su procesamiento por código. |
+| Arquitectura híbrida | Combina autonomía local y control explícito del flujo. |
+
 ## 15. Validación, observabilidad y evaluación comercial
+
+**Diagrama visual del apartado**
+
+```mermaid
+flowchart TD
+    A[Ejecución del workflow] --> B[Inspeccionar trazas]
+    A --> C[Verificar recepción real]
+    B --> D[Evaluación técnica]
+    C --> D
+    C --> E[Medir resultados comerciales]
+    D --> F[Mejorar controles y arquitectura]
+    E --> G[Iterar prompts según resultados]
+```
 
 Consultar [OpenAI Traces](https://platform.openai.com/traces) para comprobar las instrucciones, llamadas, entradas, resultados, tiempos, concurrencia, handoffs y argumentos de las herramientas. En la interfaz de la demostración fue necesario pulsar «Load more» para ver todos los eventos.
 
@@ -691,7 +1014,28 @@ Como recomendaciones adicionales para producción: validar destinatarios y conte
 
 La selección del mejor texto por otro LLM no demuestra eficacia comercial. Se necesitan métricas reales: tasa de apertura, respuestas, ventas conseguidas e ingresos. El instructor propone iterar sobre los prompts en función de resultados medibles.
 
+
+**Resumen del apartado — Componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| OpenAI Traces | Inspecciona llamadas, tiempos, argumentos y transferencias. |
+| Verificación externa | Comprueba la recepción real del correo o notificación. |
+| Validaciones de código | Controlan destinatarios, contenidos y acciones externas. |
+| Idempotencia | Evita envíos duplicados para una misma operación. |
+| Métricas comerciales | Miden aperturas, respuestas, ventas e ingresos. |
+
 ## 16. Ejercicios de ampliación
+
+**Diagrama visual del apartado**
+
+```mermaid
+flowchart TD
+    A[Proyecto SDR actual] -. Ampliación .-> B[Agente revisor]
+    A -. Ampliación .-> C[Mail merge]
+    A -. Ampliación .-> D[SendGrid o Resend]
+    A -. Ampliación .-> E[Bot Telegram]
+```
 
 - Incorporar un agente que revise y mejore los correos; implementar la extensión con los tres patrones de orquestación.
 - Personalizar los mensajes mediante mail merge (considerar una implementación determinista por código).
@@ -699,6 +1043,16 @@ La selección del mejor texto por otro LLM no demuestra eficacia comercial. Se n
 - Explorar un canal alternativo mediante un bot de Telegram.
 
 Estos ejercicios son propuestas del instructor, no funcionalidades implementadas en el laboratorio.
+
+
+**Resumen del apartado — Componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| Agente revisor | Propuesta para revisar y mejorar los correos. |
+| Mail merge | Propuesta de personalización de mensajes. |
+| `SendGrid / Resend` | Alternativas propuestas a SMTP. |
+| Telegram | Canal alternativo propuesto. |
 
 ## 17. Fuentes y alcance del laboratorio completo
 

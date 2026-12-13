@@ -36,13 +36,53 @@
 
 ## 1. Objetivos
 
+**Diagrama del apartado**
+
+```mermaid
+flowchart LR
+    A[Crear agente] --> B[Ejecutar agente]
+    B --> C[Incorporar Tools]
+    C --> D[Gestionar memoria]
+    classDef primary fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A primary;
+    class B,C data;
+    class D outcome;
+```
+
 El laboratorio se divide en tres partes: creación y ejecución de un agente, incorporación de herramientas (Tools) y memoria (Memory). Este documento reúne las tres partes del laboratorio, incluida la gestión del historial mediante Memory y Sessions.
 
 Añadir herramientas a un agente para que pueda realizar acciones externas, no únicamente generar texto. En este laboratorio se utiliza Pushover para enviar notificaciones al teléfono móvil.
 
 La principal ventaja del SDK es que genera automáticamente la definición JSON de las herramientas a partir de funciones Python, evitando escribir manualmente el esquema de parámetros.
 
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| Agent | Define el comportamiento del agente. |
+| Runner | Gestiona su ejecución. |
+| Tools | Permiten realizar acciones externas. |
+| Sessions | Mantienen el historial entre ejecuciones. |
+
 ## 2. Instalación
+
+**Diagrama del apartado**
+
+```mermaid
+flowchart TD
+    A[Instalar openai-agents] --> B[Importar dependencias]
+    C[Archivo .env] --> D[load_dotenv]
+    B --> E[Entorno preparado]
+    D --> E
+    classDef primary fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A primary;
+    class B,C,D data;
+    class E outcome;
+```
 
 ```bash
 uv add openai-agents
@@ -66,7 +106,33 @@ El notebook carga las variables del fichero `.env` con `override=True`. Configur
 
 **Importante:** `pip install agents` instala otro paquete, no OpenAI Agents SDK.
 
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `uv add` / `pip install` | Instala las dependencias. |
+| `openai-agents` | Paquete del SDK. |
+| `.env` | Almacena la configuración y las credenciales. |
+| `load_dotenv(override=True)` | Carga las variables y sustituye las existentes. |
+
 ## 3. Creación de un agente
+
+**Diagrama del apartado**
+
+```mermaid
+flowchart TD
+    A[Nombre] --> D[Objeto Agent]
+    B[Instrucciones] --> D
+    C[Modelo] --> D
+    E[Tools opcionales] --> D
+    D --> F[Configuración lista, sin inferencia]
+    classDef primary fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A primary;
+    class D,B,C,E data;
+    class F outcome;
+```
 
 <!-- Notebook original: celda 5 (índice desde 0) -->
 ```python
@@ -84,6 +150,16 @@ agent = Agent(name="Jokester", instructions="You are a joke teller", model="gpt-
 | `tools` | Herramientas disponibles (opcional). |
 
 Crear un agente no ejecuta una petición al LLM. Para modelos de otros proveedores puede ser necesaria configuración adicional.
+
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `Agent()` | Crea la configuración del agente. |
+| `name` | Identifica al agente. |
+| `instructions` | Define su comportamiento. |
+| `model` | Selecciona el LLM. |
+| `tools` | Declara las herramientas disponibles. |
 
 ## 4. Ejecución del agente (Runner)
 
@@ -111,7 +187,33 @@ flowchart TD
 
 El Runner gestiona las llamadas al modelo y las herramientas hasta obtener un resultado final o alcanzar una condición de parada. En el ejemplo sin herramientas solo se necesita una llamada al modelo.
 
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `Runner.run()` | Inicia y coordina una ejecución. |
+| `await` | Espera el resultado de la coroutine. |
+| LLM | Genera respuestas o solicita herramientas. |
+| Agent Loop | Repite las interacciones necesarias hasta finalizar o alcanzar una condición de parada. |
+
 ## 5. Obtención de resultados
+
+**Diagrama del apartado**
+
+```mermaid
+flowchart TD
+    A[Runner.run] --> B[Resultado de ejecución]
+    B --> C[final_output]
+    B --> D[to_input_list]
+    C --> E[Respuesta final]
+    D --> F[Historial reutilizable]
+    classDef primary fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A primary;
+    class B,C,D,E data;
+    class F outcome;
+```
 
 | Atributo o método | Descripción |
 |---|---|
@@ -134,7 +236,33 @@ result.to_input_list()
 
 `to_input_list()` permite reutilizar el historial en posteriores ejecuciones.
 
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `result` | Contiene el resultado de la ejecución. |
+| `result.final_output` | Accede a la respuesta final. |
+| `result.to_input_list()` | Recupera los elementos reutilizables de conversación. |
+
 ## 6. Observabilidad y Tracing
+
+**Diagrama del apartado**
+
+```mermaid
+flowchart TD
+    A[trace: nombre del workflow] --> B[Runner.run]
+    B --> C[Llamadas al modelo]
+    B --> D[Llamadas a herramientas]
+    C --> E[Traza]
+    D --> E
+    E --> F[Portal OpenAI Traces]
+    classDef primary fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A primary;
+    class B,C,D,E data;
+    class F outcome;
+```
 
 Permite inspeccionar las llamadas al modelo, instrucciones, respuestas, herramientas y tiempos de ejecución.
 
@@ -162,7 +290,32 @@ El tracing puede deshabilitarse por configuración o código. En entornos corpor
 
 En el apartado de ejecución del agente Notifier se muestra cómo inspeccionar también las llamadas a herramientas.
 
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `trace()` | Agrupa e identifica las ejecuciones. |
+| OpenAI Traces | Permite inspeccionar las interacciones registradas. |
+| API Key de OpenAI | Asocia las trazas exportadas a la cuenta. |
+| Configuración de tracing | Controla la recogida de trazas. |
+
 ## 7. Streaming
+
+**Diagrama del apartado**
+
+```mermaid
+sequenceDiagram
+    participant P as Python
+    participant R as Runner
+    participant L as LLM
+    P->>R: run_streamed
+    R->>L: Solicitud
+    loop Eventos de texto
+        L-->>R: Fragmento
+        R-->>P: Evento
+        P->>P: Mostrar delta
+    end
+```
 
 Permite recibir la respuesta progresivamente mediante eventos, en lugar de esperar al resultado completo. La lección explica que se utiliza SSE (Server-Sent Events).
 
@@ -183,7 +336,36 @@ async for event in result.stream_events():
 | `async for` para eventos | No | Sí |
 | Uso típico | Automatizaciones | Interfaces interactivas |
 
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `Runner.run_streamed()` | Inicia una ejecución con streaming. |
+| `stream_events()` | Expone los eventos de ejecución. |
+| `async for` | Consume los eventos asíncronamente. |
+| `ResponseTextDeltaEvent` | Identifica fragmentos de texto. |
+| `event.data.delta` | Contiene el fragmento recibido. |
+| `flush=True` | Fuerza la escritura inmediata en la salida. |
+
 ## 8. Preparación de Pushover
+
+**Diagrama del apartado**
+
+```mermaid
+flowchart TD
+    A[Archivo .env] --> B[os.getenv]
+    B --> C[PUSHOVER_USER]
+    B --> D[PUSHOVER_TOKEN]
+    C --> E[Configuración de Pushover]
+    D --> E
+    F[URL API] --> E
+    classDef primary fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A primary;
+    class B,C,D,E data;
+    class F outcome;
+```
 
 Instalar las dependencias adicionales si no están disponibles:
 
@@ -229,7 +411,31 @@ else:
     print("Pushover token not found")
 ```
 
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `PUSHOVER_USER` | Identifica al destinatario. |
+| `PUSHOVER_TOKEN` | Identifica y autentica la aplicación. |
+| `os.getenv()` | Recupera variables de entorno. |
+| `pushover_url` | Define el endpoint HTTP. |
+| Comprobación de prefijos | Realiza una comprobación superficial, no autentica las credenciales. |
+
 ## 9. Creación de una función Python
+
+**Diagrama del apartado**
+
+```mermaid
+sequenceDiagram
+    participant P as Python
+    participant F as push
+    participant S as Pushover
+    P->>F: push con mensaje
+    F->>F: Construir payload
+    F->>S: requests.post
+    S-->>F: Respuesta HTTP
+    Note over F: El ejemplo no comprueba el estado HTTP
+```
 
 Antes de convertirla en una herramienta, podemos definir una función convencional:
 
@@ -255,7 +461,31 @@ push
 
 Esta función puede invocarse directamente desde Python. El original imprime el mensaje y realiza la petición HTTP, pero no devuelve ni comprueba el estado HTTP. La celda `push` permite inspeccionar la función en Jupyter. La prueba `push("HEY!!")` envía una notificación real si las credenciales son válidas.
 
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `push(message)` | Implementa la acción de notificación. |
+| `payload` | Agrupa usuario, token y mensaje. |
+| `requests.post()` | Realiza la petición HTTP. |
+| `push("HEY!!")` | Prueba directamente la lógica de negocio. |
+
 ## 10. Convertir una función en una Tool
+
+**Diagrama del apartado**
+
+```mermaid
+flowchart LR
+    A[Función Python] --> B[Decorador function_tool]
+    B --> C[FunctionTool]
+    C --> D[Disponible para el agente]
+    classDef primary fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A primary;
+    class B,C data;
+    class D outcome;
+```
 
 OpenAI Agents SDK proporciona el decorador `@function_tool`.
 
@@ -301,6 +531,15 @@ mi_tool = function_tool(mi_tool)
 ```
 
 En este caso, el resultado no es una función Python convencional, sino un objeto `FunctionTool` que el SDK sabe gestionar.
+
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `@function_tool` | Adapta la función al SDK. |
+| Type hints | Definen los tipos de parámetros. |
+| Docstring | Describe la finalidad de la herramienta. |
+| `FunctionTool` | Encapsula la herramienta y su mecanismo de invocación. |
 
 ## 11. ¿Qué genera automáticamente el SDK?
 
@@ -348,7 +587,34 @@ El esquema describe los parámetros de entrada, no garantiza el formato de la sa
 
 **Importante:** `push_tool("Hola")` no funciona como una llamada directa a la función original. Para probar la lógica de negocio directamente, podemos utilizar `push("Hola")`. El Runner se encarga de invocar la herramienta cuando el modelo la solicita.
 
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `push_tool` | Objeto FunctionTool generado. |
+| `push_tool.description` | Permite inspeccionar la descripción. |
+| `push_tool.params_json_schema` | Expone el esquema de argumentos. |
+| JSON Schema | Describe la estructura de entrada; no garantiza el éxito del envío. |
+| Runner | Invoca la herramienta cuando el modelo la solicita. |
+
 ## 12. Crear un agente con herramientas
+
+**Diagrama del apartado**
+
+```mermaid
+flowchart TD
+    A[Agent Notifier] --> B[Instrucciones]
+    A --> C[Modelo LLM]
+    A --> D[tools]
+    D --> E[push_tool]
+    E --> F[API Pushover]
+    classDef primary fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A primary;
+    class B,C,D,E data;
+    class F outcome;
+```
 
 <!-- Notebook original: celda 21 (índice desde 0) -->
 ```python
@@ -358,7 +624,32 @@ notifier = Agent(name="Notifier", model="gpt-5.4-mini", instructions="You notify
 
 El parámetro `tools` contiene la lista de herramientas que el modelo puede solicitar. Los demás parámetros se describen en el apartado 3.
 
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `notifier` | Instancia del agente de notificaciones. |
+| `instructions` | Define cuándo debe notificar. |
+| `tools=[push_tool]` | Pone la herramienta a disposición del modelo. |
+| `model` | Identifica el modelo utilizado. |
+
 ## 13. Ejecutar el agente Notifier y revisar sus trazas
+
+**Diagrama del apartado**
+
+```mermaid
+flowchart TD
+    A[Runner.run notifier] --> B[Interacciones con LLM y Tool]
+    B --> C[Respuesta final]
+    B --> D[Traza Pizza has arrived]
+    D --> E[Inspeccionar argumentos y resultado HTTP]
+    classDef primary fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A primary;
+    class B,C,D data;
+    class E outcome;
+```
 
 En Jupyter Notebook, donde se admite `await` directamente:
 
@@ -377,6 +668,16 @@ print(result.final_output)
 En el portal OpenAI Traces (apartado 6) se puede inspeccionar la primera llamada al modelo, la solicitud de la herramienta, sus argumentos, el resultado HTTP y la respuesta final. En la demostración, el proceso completo tarda aproximadamente 2,5 segundos y la herramienta devuelve un estado HTTP 200.
 
 Revisar las trazas permite comprobar que la herramienta se ha utilizado realmente y detectar errores o comportamientos inesperados.
+
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `with trace()` | Identifica el workflow de notificación. |
+| `Runner.run()` | Ejecuta el Notifier. |
+| `result.final_output` | Contiene la respuesta final. |
+| Estado HTTP | Aporta evidencia de la respuesta de la API externa. |
+| OpenAI Traces | Permite revisar las llamadas y los tiempos. |
 
 ## 14. Funcionamiento del Agent Loop con Tools
 
@@ -401,7 +702,35 @@ sequenceDiagram
 
 El LLM decide qué herramienta solicitar y con qué argumentos. El SDK interpreta la petición, ejecuta la función Python y devuelve su resultado al modelo. El modelo no ejecuta directamente el código Python.
 
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| LLM | Decide si solicita una herramienta y con qué argumentos. |
+| Runner | Interpreta la solicitud y ejecuta la herramienta. |
+| `push_tool` | Realiza la acción externa. |
+| Pushover | Procesa la petición de notificación. |
+| Resultado de la Tool | Se devuelve al modelo para continuar el ciclo. |
+
 ## 15. Sin SDK vs. con SDK
+
+**Diagrama del apartado**
+
+```mermaid
+flowchart TD
+    subgraph A[Sin SDK]
+        A1[Definir esquema manual] --> A2[Gestionar llamadas y herramientas] --> A3[Implementar loop]
+    end
+    subgraph B[Con SDK]
+        B1[Función con decorador] --> B2[Agent y tools] --> B3[Runner]
+    end
+    classDef primary fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A primary;
+    class A1,A2,A3,B,B1,B2 data;
+    class B3 outcome;
+```
 
 | Operación | Sin framework | OpenAI Agents SDK |
 |---|---|---|
@@ -412,7 +741,34 @@ El LLM decide qué herramienta solicitar y con qué argumentos. El SDK interpret
 | Gestionar Agent Loop | Implementación propia | Integrado |
 | Observabilidad | Implementación o integración propia | Tracing integrado |
 
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `@function_tool` | Automatiza la adaptación de funciones. |
+| Type hints y docstring | Proporcionan información para el esquema y la descripción. |
+| Runner | Gestiona el ciclo de ejecución. |
+| Tracing | Aporta observabilidad integrada. |
+
 ## 16. Buenas prácticas
+
+**Diagrama del apartado**
+
+```mermaid
+flowchart TD
+    A[Definir herramienta e instrucciones] --> B[Probar lógica de negocio]
+    B --> C[Ejecutar agente]
+    C --> D[Revisar trazas y resultado externo]
+    D --> E{Resultado esperado?}
+    E -->|No| A
+    E -->|Sí| F[Validación completada]
+    classDef primary fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A primary;
+    class B,C,D,E data;
+    class F outcome;
+```
 
 - Describir claramente las herramientas y sus argumentos.
 - Revisar las instrucciones y las trazas en lugar de asumir que el nombre del agente determina su comportamiento.
@@ -426,11 +782,55 @@ La función del ejemplo utiliza `requests.post()`, que es una operación síncro
 
 En producción también conviene distinguir explícitamente los errores de envío y controlar las acciones externas que puedan tener efectos no deseados.
 
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| Pruebas independientes | Comprueban la lógica sin depender del LLM. |
+| Tracing | Facilita detectar fallos de orquestación. |
+| Timeout y estado HTTP | Ayudan a controlar fallos de comunicación. |
+| Cliente asíncrono o hilo | Evita bloquear el bucle de eventos con operaciones síncronas. |
+| Protección de credenciales | Evita exponer secretos. |
+
 ## 17. Memory y Sessions
+
+**Diagrama del apartado**
+
+```mermaid
+flowchart TD
+    A[Nueva ejecución de Runner] --> B{Gestión de historial}
+    B -->|Sin memoria| C[Solo nueva entrada]
+    B -->|Manual| D[Historial más nueva entrada]
+    B -->|Session| E[SDK recupera historial]
+    C --> F[LLM]
+    D --> F
+    E --> F
+    F --> G[Resultado]
+    G --> H[Guardar historial si procede]
+    classDef primary fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A primary;
+    class B,C,D,E,F,G data;
+    class H outcome;
+```
 
 La memoria conversacional permite mantener el contexto entre distintas llamadas a `Runner.run()`. En OpenAI Agents SDK, las sesiones (Sessions) ofrecen un mecanismo para gestionar este historial automáticamente.
 
 ### 17.1. Comportamiento sin memoria
+
+```mermaid
+flowchart LR
+    A[Run 1: Me llamo Ed] --> B[Respuesta 1]
+    C[Run 2: Como me llamo] --> D[Sin historial anterior]
+    B -. Sin transferencia automática .-> C
+    classDef primary fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A primary;
+    class B,C data;
+    class D outcome;
+```
 
 Por defecto, dos llamadas independientes a `Runner.run()` no comparten el historial, aunque utilicen la misma instancia de `Agent`.
 
@@ -567,6 +967,20 @@ sequenceDiagram
 
 ### 17.4. Memoria en RAM vs. persistencia en disco
 
+```mermaid
+flowchart TD
+    A[SQLiteSession] --> B[Sin fichero: RAM]
+    A --> C[Con fichero: SQLite en disco]
+    B --> D[Fin del proceso: historial perdido]
+    C --> E[Reabrir misma base e ID: recuperar historial]
+    classDef primary fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A primary;
+    class B,C,D data;
+    class E outcome;
+```
+
 El comentario original de la celda 34 propone `SQLiteSession("12345", "memory.db")` para guardar el historial en disco; el ejemplo ejecutado utiliza `SQLiteSession("12346")` en memoria.
 
 | Característica | En memoria | En disco |
@@ -578,6 +992,22 @@ El comentario original de la celda 34 propone `SQLiteSession("12345", "memory.db
 El identificador de sesión es una cadena que permite distinguir conversaciones. En una aplicación web puede asociarse a una conversación identificada mediante una cookie o un identificador de usuario. Para recuperar una conversación persistente deben utilizarse el mismo identificador y la misma base de datos.
 
 ### 17.5. Memoria manual vs. Sessions
+
+```mermaid
+flowchart TD
+    A[Nuevo mensaje] --> B[Gestión manual]
+    A --> C[Gestión con Session]
+    B --> D[Python recupera y añade historial]
+    C --> E[SDK recupera y añade historial]
+    D --> F[LLM]
+    E --> F
+    classDef primary fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A primary;
+    class B,C,D,E data;
+    class F outcome;
+```
 
 | Característica | Gestión manual | SQLiteSession |
 |---|---|---|
@@ -591,6 +1021,22 @@ La memoria descrita en esta lección es memoria conversacional o de corto plazo:
 
 ### 17.6. Context Window y crecimiento del historial
 
+```mermaid
+flowchart TD
+    A[Historial creciente] --> B{Presupuesto de contexto}
+    B -->|Suficiente| C[Conservar historial]
+    B -->|Insuficiente| D[Truncar elementos]
+    B -->|Insuficiente| E[Compactar mediante resumen]
+    D --> F[Contexto reducido]
+    E --> F
+    classDef primary fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A primary;
+    class B,C,D,E data;
+    class F outcome;
+```
+
 Los modelos tienen una ventana de contexto finita. Al acumular mensajes, código, resultados de herramientas o documentos, aumenta el volumen de información que debe procesar el modelo.
 
 La lección plantea dos estrategias para gestionar historiales extensos:
@@ -601,6 +1047,20 @@ La lección plantea dos estrategias para gestionar historiales extensos:
 El instructor indica que una conversación ordinaria puede no alcanzar el límite, pero que las aplicaciones de generación de código y los agentes que leen muchos ficheros pueden hacerlo con mayor facilidad. No se proporciona una implementación concreta de compactación en esta lección.
 
 Como consideración técnica adicional, conviene controlar el consumo de tokens, aislar las sesiones por usuario y conversación, proteger los datos almacenados y evitar truncar arbitrariamente pares de llamadas a herramientas y sus resultados.
+
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `to_input_list()` | Recupera el historial para gestión manual. |
+| `next_input` | Combina historial y nueva entrada. |
+| `SQLiteSession` | Automatiza el almacenamiento y recuperación del historial. |
+| `session=session` | Asocia una ejecución del Runner a una sesión. |
+| Identificador de sesión | Distingue conversaciones. |
+| `memory.db` | Ejemplo de almacenamiento persistente en disco. |
+| Context Window | Limita el contexto procesable por el modelo. |
+| Truncation | Selecciona una parte del historial. |
+| Compaction | Resume el historial para reducir su tamaño. |
 
 ## 18. Resumen de conceptos
 

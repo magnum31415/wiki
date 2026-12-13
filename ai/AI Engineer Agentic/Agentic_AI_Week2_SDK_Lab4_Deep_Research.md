@@ -48,6 +48,30 @@ El proyecto es aplicable a investigación de mercados, análisis tecnológico, v
 
 Se recuperan conceptos de los laboratorios anteriores: `Agent`, `Runner.run()`, `@function_tool`, `ModelSettings`, Pydantic, `asyncio.gather()` y tracing. La novedad son las Hosted Tools.
 
+
+**Diagrama de síntesis**
+
+```mermaid
+flowchart LR
+    A[Pregunta] --> B[Investigar]
+    B --> C[Sintetizar]
+    C --> D[Comunicar informe]
+    classDef control fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A control;
+    class B,C data;
+    class D outcome;
+```
+
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| Deep Research | Transforma una consulta en un informe de investigación. |
+| Orquestación mediante código | Coordina las etapas del proceso. |
+| Hosted Tools | Permiten incorporar búsquedas web gestionadas por el proveedor. |
+
 ## 2. Arquitectura y estrategia de orquestación
 
 Se utiliza orquestación mediante código: Python establece el orden de las etapas y los LLM realizan las tareas semánticas. El instructor prefiere este patrón por su previsibilidad y facilidad de depuración.
@@ -79,6 +103,17 @@ flowchart TD
 ```
 
 No hay un agente manager que decida todo el flujo. El código decide cuándo planificar, buscar, redactar y enviar. El modelo sí decide el contenido de las búsquedas y del informe. Por tanto, el flujo es más previsible, pero los resultados de los LLM siguen siendo variables.
+
+
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| Planner Agent | Diseña el plan de búsquedas. |
+| Search Agent | Ejecuta cada búsqueda y resume los resultados. |
+| Writer Agent | Sintetiza los resultados en un informe estructurado. |
+| Email Agent | Prepara el correo y solicita su envío. |
+| Python | Controla la secuencia y el intercambio de datos. |
 
 ## 3. Preparación del entorno
 
@@ -124,6 +159,37 @@ HOW_MANY_SEARCHES = 5
 
 El instructor propone reducir el modelo o el número de búsquedas para controlar costes. Cambiar de proveedor no es transparente cuando se utilizan Hosted Tools de OpenAI.
 
+
+**Diagrama de síntesis**
+
+```mermaid
+flowchart TD
+    A[.env] --> B[load_dotenv]
+    B --> C[Credenciales y configuración]
+    D[MODEL_NAME] --> E[Cuatro agentes]
+    F[HOW_MANY_SEARCHES] --> G[Prompt del Planner]
+    H[USE_EMAIL] --> I[Selección SMTP o Pushover]
+    C --> E
+    C --> I
+    classDef control fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A control;
+    class B,C,D,E,F,G,H data;
+    class I outcome;
+```
+
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `load_dotenv(override=True)` | Carga las variables de entorno y sustituye las existentes. |
+| `MODEL_NAME` | Identifica el modelo utilizado por los agentes. |
+| `HOW_MANY_SEARCHES` | Indica al Planner cuántas búsquedas debe proponer; no impone un límite estricto. |
+| `USE_EMAIL` | Selecciona el canal de comunicación. |
+| `messenger` | Encapsula las funciones de correo y notificación. |
+| `display(Markdown(...))` | Visualiza texto Markdown en Jupyter. |
+
 ## 4. Hosted Tools de OpenAI
 
 Son herramientas cuya ejecución está gestionada por OpenAI, en lugar de implementar nosotros toda la lógica como función Python local. Se integran con la API de OpenAI y simplifican la creación de prototipos.
@@ -156,6 +222,35 @@ El instructor favorece las herramientas propias para producción por control de 
 El notebook y la transcripción citan un coste orientativo de 0,01 USD por búsqueda web en el momento de la lección. Con cinco búsquedas, suponiendo una operación facturada por cada búsqueda prevista, serían 0,05 USD por investigación y 1 USD por veinte investigaciones, sin contar tokens ni otros cargos. Una llamada al agente puede generar varias búsquedas facturables; el número real puede superar la previsión.
 
 Estas cifras son las del curso, no una verificación de tarifas actuales. Consultar [precios oficiales](https://developers.openai.com/api/docs/pricing) antes de ejecutar el laboratorio. Las alternativas de búsqueda externas también pueden tener costes y límites.
+
+
+**Diagrama de síntesis**
+
+```mermaid
+flowchart TD
+    A[Agent / Runner] --> B{Tipo de herramienta}
+    B --> C[Hosted Tool]
+    B --> D[Function Tool]
+    C --> E[API del proveedor]
+    D --> F[Función Python propia]
+    E --> G[Resultado para el modelo]
+    F --> G
+    classDef control fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A control;
+    class B,C,D,E,F data;
+    class G outcome;
+```
+
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `WebSearchTool()` | Solicita búsquedas web mediante la API de OpenAI. |
+| Hosted Tool | Delega la gestión de la herramienta al proveedor. |
+| Function Tool | Expone lógica propia como herramienta del agente. |
+| Coste de búsqueda | Depende de las operaciones facturadas, no solo del número de agentes. |
 
 ## 5. Agent 1: Search Agent
 
@@ -207,9 +302,38 @@ sequenceDiagram
     L-->>R: Resumen
 ```
 
+
+**Diagrama de síntesis**
+
+```mermaid
+flowchart TD
+    A[Consulta de búsqueda] --> B[Search Agent]
+    C[ModelSettings: required] --> B
+    B --> D[WebSearchTool]
+    D --> E[Resultados web]
+    E --> B
+    B --> F[final_output: texto resumido]
+    classDef control fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A control;
+    class B,C,D,E data;
+    class F outcome;
+```
+
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `INSTRUCTIONS` | Define la tarea de búsqueda y el formato deseado del resumen. |
+| `ModelSettings(tool_choice="required")` | Obliga a solicitar una herramienta en la decisión correspondiente. |
+| `tools=[WebSearchTool()]` | Habilita la búsqueda web alojada. |
+| `Runner.run()` | Ejecuta el agente. |
+| `result.final_output` | Contiene el resumen textual de la búsqueda. |
+
 ## 6. Agent 2: Planner Agent
 
-El esquema del plan aplica las salidas estructuradas con Pydantic introducidas en [el Laboratorio 3](OpenAI_Agents_SDK_Lab3_models_outputs_guardrails_sndx_mcp.md), sección «Structured Outputs».
+El esquema del plan aplica las salidas estructuradas con Pydantic introducidas en [el Laboratorio 3](Agentic_AI_Week2_SDK_Lab3_models_outputs_guardrails_sndx_mcp.md), sección «Structured Outputs».
 
 El Planner Agent convierte la pregunta original en una lista de búsquedas complementarias. No realiza por sí mismo las búsquedas web.
 
@@ -282,6 +406,38 @@ La salida es un objeto `WebSearchPlan`, no simplemente un texto JSON. Sus elemen
 
 **Matiz técnico:** `HOW_MANY_SEARCHES` aparece en el prompt, pero el esquema no impone exactamente cinco elementos. El código ejecuta tantas búsquedas como devuelva la lista. Para imponer un límite real de presupuesto habría que validarla explícitamente (no implementado en el notebook).
 
+
+**Diagrama de síntesis**
+
+```mermaid
+flowchart TD
+    A[Consulta original] --> B[Planner Agent]
+    C[HOW_MANY_SEARCHES] --> B
+    D[output_type: WebSearchPlan] --> B
+    B --> E[final_output: WebSearchPlan]
+    E --> F[searches: lista de WebSearchItem]
+    F --> G[reason: justificación]
+    F --> H[query: término de búsqueda]
+    classDef control fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A control;
+    class B,C,D,E,F,G data;
+    class H outcome;
+```
+
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `BaseModel` | Define los modelos de datos estructurados. |
+| `Field(description=...)` | Describe el significado de cada campo. |
+| `WebSearchItem` | Agrupa el término de búsqueda y su justificación. |
+| `WebSearchPlan` | Contiene la lista de búsquedas. |
+| `model_json_schema()` | Permite inspeccionar el esquema generado por Pydantic. |
+| `output_type=WebSearchPlan` | Configura la salida estructurada del Planner. |
+| `result.final_output.searches` | Accede a las búsquedas que ejecutará Python. |
+
 ## 7. Agent 3: Writer Agent
 
 ### 7.1. Instrucciones y modelo de datos
@@ -314,6 +470,36 @@ writer_agent = Agent(name="Writer Agent", instructions=INSTRUCTIONS, model=MODEL
 El prompt pide un informe de 5–10 páginas y al menos 1.000 palabras. No es una restricción validada por el esquema. La salida tipada facilita consumir por separado el informe, el resumen y las preguntas de seguimiento.
 
 El notebook no ejecuta una prueba independiente del Writer Agent antes del flujo completo.
+
+
+**Diagrama de síntesis**
+
+```mermaid
+flowchart TD
+    A[Consulta original] --> C[Writer Agent]
+    B[Resúmenes de búsqueda] --> C
+    C --> D[ReportData]
+    D --> E[short_summary]
+    D --> F[markdown_report]
+    D --> G[follow_up_questions]
+    classDef control fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A control;
+    class C,B,D,E,F data;
+    class G outcome;
+```
+
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `Writer Agent` | Redacta el informe utilizando la consulta y las búsquedas. |
+| `ReportData` | Define la estructura de salida. |
+| `short_summary` | Contiene el resumen ejecutivo. |
+| `markdown_report` | Contiene el informe completo. |
+| `follow_up_questions` | Sugiere investigaciones posteriores. |
+| `output_type=ReportData` | Solicita una salida estructurada del escritor. |
 
 ## 8. Agent 4: Email Agent
 
@@ -359,6 +545,39 @@ email_agent = Agent(name="Email Agent", instructions=INSTRUCTIONS, tools=[send_e
 ```
 
 El agente transforma el informe en un correo legible y dispone de una herramienta local para enviarlo. A diferencia del Search Agent, el código original no utiliza `tool_choice="required"` en este agente. Por tanto, las instrucciones solicitan el envío, pero no lo fuerzan a nivel de configuración.
+
+
+**Diagrama de síntesis**
+
+```mermaid
+flowchart TD
+    A[markdown_report] --> B[Email Agent]
+    B --> C[Solicitud de send_email_tool]
+    C --> D{USE_EMAIL}
+    D -->|True| E[send_email: texto y HTML]
+    D -->|False| F[push: asunto y texto]
+    E --> G[Resultado de la herramienta]
+    F --> G
+    classDef control fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A control;
+    class B,C,D,E,F data;
+    class G outcome;
+```
+
+El envío depende de que el modelo solicite la herramienta; el diagrama representa ese camino, no una garantía de envío.
+
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `Email Agent` | Prepara el asunto y el contenido del correo. |
+| `@function_tool` | Convierte la función Python en herramienta del SDK. |
+| `send_email_tool` | Delega la comunicación en el canal configurado. |
+| `params_json_schema` | Expone el esquema de argumentos de la herramienta. |
+| `USE_EMAIL` | Selecciona correo o Pushover. |
+| `send_email()` / `push()` | Realizan la operación externa a través de messenger. |
 
 ## 9. Orquestación mediante código
 
@@ -468,6 +687,40 @@ sequenceDiagram
     E-->>P: Respuesta final
 ```
 
+
+**Diagrama de síntesis**
+
+```mermaid
+flowchart TD
+    A[run_searches] --> B[Runner: Planner, 1 llamada]
+    B --> C[Crear N coroutines search]
+    C --> D[asyncio.gather]
+    D --> E[Runner: Search, N llamadas]
+    E --> F[Lista de resúmenes]
+    F --> G[write_report: 1 llamada]
+    G --> H[ReportData]
+    H --> I[send_report_email: 1 llamada]
+    I --> J[Total: N + 3 llamadas al Runner]
+    classDef control fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A control;
+    class B,C,D,E,F,G,H,I data;
+    class J outcome;
+```
+
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `run_searches(query)` | Planifica y coordina las búsquedas. |
+| `search(item)` | Ejecuta una búsqueda y devuelve su resumen. |
+| `asyncio.gather(*tasks)` | Ejecuta las coroutines concurrentemente y reúne los resultados en orden de entrada. |
+| `write_report()` | Invoca al Writer con la consulta y los resúmenes. |
+| `send_report_email()` | Entrega markdown_report al Email Agent. |
+| `with trace(...)` | Agrupa el workflow completo para su inspección. |
+| `N + 3` | Número de invocaciones al Runner en el flujo, si se completan todas las etapas. |
+
 ## 10. Observabilidad y validación
 
 Portal: [OpenAI Traces](https://platform.openai.com/traces).
@@ -475,6 +728,34 @@ Portal: [OpenAI Traces](https://platform.openai.com/traces).
 Comprobar el flujo `Research trace`: planificación, número de búsquedas, solapamiento temporal de las llamadas concurrentes, resultados de búsqueda, salida estructurada del escritor, llamada a `send_email_tool` y resultado de la comunicación.
 
 La traza ayuda a depurar el proceso, pero no certifica la calidad de las fuentes, la exactitud del informe ni la entrega del correo. La transcripción facilitada termina antes de mostrar la ejecución integral; esta parte se documenta a partir del notebook, sin inventar resultados de ejecución.
+
+
+**Diagrama de síntesis**
+
+```mermaid
+flowchart TD
+    A[Research trace] --> B[Plan y número de búsquedas]
+    A --> C[Tiempos y concurrencia]
+    A --> D[Salida del Writer]
+    A --> E[Invocación de herramienta]
+    D --> F[Revisión independiente de calidad]
+    E --> G[Verificación externa de entrega]
+    classDef control fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A control;
+    class B,C,D,E,F data;
+    class G outcome;
+```
+
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| `trace("Research trace")` | Agrupa las operaciones del workflow. |
+| OpenAI Traces | Permite revisar llamadas, argumentos, resultados y tiempos. |
+| Validación del informe | Comprueba calidad y exactitud de manera independiente. |
+| Validación de entrega | Comprueba el resultado real del canal externo. |
 
 ## 11. Buenas prácticas y mejoras técnicas
 
@@ -489,6 +770,38 @@ Estas recomendaciones son explicaciones adicionales, no modificaciones del códi
 - Evaluar precisión, cobertura de fuentes, latencia y coste frente a un conjunto de preguntas de prueba.
 
 El instructor propone como ejercicio reimplementar la orquestación mediante Agents as Tools. Una arquitectura con un manager que decide qué investigar puede ser más flexible, pero requiere controles adicionales para mantener cobertura, límites y previsibilidad. No se incluye código alternativo porque no forma parte del notebook de este laboratorio.
+
+
+**Diagrama de síntesis: propuesta para producción (no implementada en el notebook)**
+
+```mermaid
+flowchart TD
+    A[Consulta] --> B[Validar presupuesto y plan]
+    B --> C[Búsquedas con límites]
+    C --> D[Revisar fuentes y evidencias]
+    D --> E[Generar informe]
+    E --> F{Aprobación cuando proceda}
+    F -->|Aprobado| G[Enviar sin duplicados]
+    F -->|Rechazado| H[Revisar informe]
+    G --> I[Verificar entrega]
+    classDef control fill:#e8e4fa,stroke:#7950c9,color:#242038;
+    classDef data fill:#e2edfa,stroke:#3978cc,color:#172c47;
+    classDef outcome fill:#e2f2e7,stroke:#31945a,color:#163d28;
+    class A control;
+    class B,C,D,E,F,G,H data;
+    class I outcome;
+```
+
+**Resumen de componentes y responsabilidades**
+
+| Componente | Responsabilidad |
+|---|---|
+| Límites de presupuesto | Controlan búsquedas, tokens y concurrencia. |
+| Reintentos y timeouts | Acotan fallos y esperas en integraciones. |
+| Evidencias y URLs | Facilitan auditar las fuentes. |
+| Validación previa al envío | Reduce acciones externas no deseadas. |
+| Idempotencia | Ayuda a impedir envíos duplicados. |
+| Evaluación | Mide precisión, cobertura, latencia y coste. |
 
 ## 12. Resumen de conceptos
 
