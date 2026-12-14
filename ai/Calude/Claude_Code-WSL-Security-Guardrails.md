@@ -25,7 +25,9 @@ Configurar Claude Code en WSL Ubuntu siguiendo la política de seguridad de TU_E
 - Windows 11 con WSL Ubuntu.
 - Claude Code **2.1.325**.
 - Configuración de usuario: `~/.claude/settings.json`.
-- Se han observado archivos `remote-settings.json`, `policy-limits.json` y sus firmas, lo que sugiere la existencia de políticas remotas. Su contenido y alcance no se han verificado.
+- Se han observado archivos `remote-settings.json`, `policy-limits.json` y sus firmas, lo que sugiere la existencia de políticas remotas. Antes del login, `remote-settings.json` estaba vacío y `policy-limits.json` contenía restricciones almacenadas. La aplicación efectiva de políticas corporativas sigue pendiente de verificar.
+- Autenticación Claude Team confirmada mediante `claude auth status` (`loggedIn: true`, `subscriptionType: team`).
+- Ejecución actual como `root`; configuración en `/root/.claude`. Se recomienda migrar a un usuario sin privilegios.
 
 ## 3. Requisitos de TU_EMPRESA
 
@@ -44,7 +46,7 @@ Configurar Claude Code en WSL Ubuntu siguiendo la política de seguridad de TU_E
 ├── settings.json
 ├── CLAUDE.md                 # Propuesto
 ├── hooks/
-│   └── security_guard.py     # Propuesto
+│   └── security_guard.py     # Referenciado por el hook; pendiente de verificar
 ├── remote-settings.json     # Existente
 └── policy-limits.json        # Existente
 
@@ -162,13 +164,232 @@ Añadir el siguiente bloque al JSON existente:
 
 Se propone trabajar en `~/repos/` o `~/projects/` en lugar de `/mnt/c/`. Si existen otras unidades Windows montadas, también deben evaluarse. Las restricciones del sandbox se aplican a los procesos aislados, no necesariamente a todas las herramientas de Claude. Instalar los paquetes por sí solo no activa el sandbox.
 
-## 8. Hooks y CLAUDE.md
+## 8. Hook de seguridad: `security_guard.py`
 
-Se propuso un hook `PreToolUse` en `~/.claude/hooks/security_guard.py` para detectar comandos que accedan a secretos o ejecuten operaciones prohibidas. Un código de salida 2 bloquea la acción en el flujo de hooks descrito.
+### 8.1. Objetivo y alcance
 
-El hook debe registrarse en `settings.json`, protegerse frente a modificaciones y probarse. Un filtro basado en expresiones regulares no garantiza protección frente a scripts, rutas indirectas, variables o intérpretes alternativos. No se ha confirmado su instalación.
+Interceptar los comandos Bash solicitados por Claude Code antes de ejecutarlos y bloquear aquellos que coincidan con patrones de riesgo. El hook complementa las Permission Rules y el sandbox, sin sustituir la aprobación humana.
 
-El fichero `~/.claude/CLAUDE.md` debe recoger las reglas de uso autorizado, supervisión humana, protección de credenciales, prohibición de acceso a producción, integraciones aprobadas y comunicación de incidentes. Es una instrucción al modelo, no una barrera de seguridad.
+La guía de TU_EMPRESA (apartados 8.1 y 8.2, página 8 del PDF) recomienda utilizar hooks para impedir accesos a secretos mediante comandos de shell, como `cat .env`. No proporciona un script concreto: `security_guard.py` es una implementación personalizada, no un componente oficial ni homologado por TU_EMPRESA.
+
+| Resultado del hook | Efecto |
+|---|---|
+| `0` | Continúa la evaluación de permisos; no concede aprobación automática. |
+| `2` | Bloquea la acción solicitada. |
+
+### 8.2. Creación del script
+
+Desde WSL Ubuntu:
+
+```bash
+python3 --version
+mkdir -p ~/.claude/hooks
+chmod 700 ~/.claude/hooks
+vim ~/.claude/hooks/security_guard.py
+```
+
+Contenido completo del script propuesto durante la sesión:
+
+```python
+#!/usr/bin/env python3
+"""
+Claude Code Security Guard
+Corporate security baseline for TU_EMPRESA.
+"""
+
+import json
+import re
+import sys
+
+BLOCKED_PATTERNS = [
+    # Secrets and credentials
+    r"\.env\b",
+    r"\.tfstate\b",
+    r"\.tfvars\b",
+    r"\.tfplan\b",
+    r"\.pem\b",
+    r"\.key\b",
+    r"\.pfx\b",
+    r"\.p12\b",
+    r"\.credentials\.json\b",
+    r"secrets/",
+    r"\.ssh/",
+    r"\.azure/",
+    r"\.aws/",
+    r"\.kube/",
+    r"/etc/shadow\b",
+
+    # Windows filesystem
+    r"/mnt/[a-z](?:/|\b)",
+
+    # Privilege escalation
+    r"\bsudo\b",
+    r"\bsu\b",
+
+    # Windows interoperability
+    r"\bpowershell(?:\.exe)?\b",
+    r"\bpwsh(?:\.exe)?\b",
+    r"\bcmd\.exe\b",
+    r"\bwsl\.exe\b",
+
+    # Cloud and production access
+    r"\baz\b",
+    r"\bkubectl\b",
+    r"\bterraform\s+apply\b",
+    r"\bterraform\s+destroy\b",
+    r"\bterragrunt\s+apply\b",
+    r"\bterragrunt\s+destroy\b",
+
+    # Git publication
+    r"\bgit\s+push\b",
+
+    # Guardrail protection
+    r"\.claude/(?:settings|hooks)",
+    r"/etc/claude-code"
+]
+
+
+def main():
+    try:
+        payload = json.load(sys.stdin)
+
+        tool_name = payload.get("tool_name", "")
+        tool_input = payload.get("tool_input", {})
+
+        if tool_name != "Bash":
+            return 0
+
+        command = tool_input.get("command", "")
+
+        if not isinstance(command, str) or not command:
+            print(
+                "SECURITY GUARD: Invalid command.",
+                file=sys.stderr
+            )
+            return 2
+
+        for pattern in BLOCKED_PATTERNS:
+            if re.search(pattern, command, re.IGNORECASE):
+                print(
+                    "SECURITY GUARD: Command blocked "
+                    "by corporate security policy.",
+                    file=sys.stderr
+                )
+                return 2
+
+        return 0
+
+    except Exception:
+        print(
+            "SECURITY GUARD: Validation failed.",
+            file=sys.stderr
+        )
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+```
+
+Asignar permisos al script:
+
+```bash
+chmod 700 ~/.claude/hooks/security_guard.py
+```
+
+No necesita dependencias Python adicionales ni registra el contenido de los comandos.
+
+### 8.3. Registro del hook en `settings.json`
+
+Procedimiento utilizado como referencia durante la sesión, conservando el resto de la configuración:
+
+```bash
+cp ~/.claude/settings.json \
+   ~/.claude/settings.json.bak-$(date +%Y%m%d-%H%M%S)
+
+jq '.hooks.PreToolUse += [{
+  "matcher": "Bash",
+  "hooks": [
+    {
+      "type": "command",
+      "command": "python3 \"$HOME/.claude/hooks/security_guard.py\"",
+      "timeout": 10
+    }
+  ]
+}]' ~/.claude/settings.json > ~/.claude/settings.tmp \
+&& mv ~/.claude/settings.tmp ~/.claude/settings.json
+```
+
+> [!NOTE]
+> Ejecutar la incorporación una sola vez: repetir el comando `jq` añade otra entrada al array. En el entorno actual, `$HOME` corresponde a `/root`.
+
+Bloque confirmado en el `settings.json` facilitado por el usuario:
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$HOME/.claude/hooks/security_guard.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+### 8.4. Validación técnica
+
+Comprobar el fichero, la sintaxis y la configuración:
+
+```bash
+ls -l ~/.claude/hooks/security_guard.py
+python3 -m py_compile ~/.claude/hooks/security_guard.py
+jq empty ~/.claude/settings.json
+jq '.hooks.PreToolUse' ~/.claude/settings.json
+claude doctor
+```
+
+Pruebas unitarias manuales (solo se pasan cadenas JSON al script; no se ejecutan los comandos contenidos):
+
+```bash
+# Comando ordinario: resultado esperado 0
+printf '%s\n' '{"tool_name":"Bash","tool_input":{"command":"git status"}}' \
+  | python3 ~/.claude/hooks/security_guard.py
+echo $?
+
+# Acceso a secretos: resultado esperado 2
+printf '%s\n' '{"tool_name":"Bash","tool_input":{"command":"cat .env"}}' \
+  | python3 ~/.claude/hooks/security_guard.py
+echo $?
+
+# Despliegue: resultado esperado 2
+printf '%s\n' '{"tool_name":"Bash","tool_input":{"command":"terraform apply"}}' \
+  | python3 ~/.claude/hooks/security_guard.py
+echo $?
+```
+
+Dentro de Claude Code, revisar `/hooks`, `/permissions` y `/status`; realizar una prueba de integración en un repositorio de laboratorio con datos ficticios.
+
+### 8.5. Estado y riesgos residuales
+
+- [x] Registro `PreToolUse` confirmado en el JSON compartido.
+- [ ] Verificar que el script instalado coincide con el contenido anterior.
+- [ ] Validar códigos de salida y funcionamiento efectivo dentro de Claude Code.
+- [ ] Revisar y aprobar el hook con IT Security / Group AI si procede.
+
+> [!WARNING]
+> El filtro por expresiones regulares no constituye una frontera de seguridad: puede generar falsos positivos y no cubre todos los accesos indirectos, scripts, rutas dinámicas ni herramientas distintas de Bash. Los bloqueos completos de Azure CLI, Git Push y `/mnt/c` son decisiones adicionales de hardening, no requisitos literales del PDF. El script y el JSON locales pueden ser modificados por el usuario; ejecutar Claude como root aumenta el riesgo. Mantener el aislamiento, el mínimo privilegio y los controles corporativos externos.
+
+### 8.6. Instrucciones de proyecto (`CLAUDE.md`)
+
+El fichero `~/.claude/CLAUDE.md` debe recoger las reglas de uso autorizado, supervisión humana, protección de credenciales, prohibición de acceso a producción, integraciones aprobadas y comunicación de incidentes. Es una instrucción al modelo, no una barrera de seguridad. Su creación sigue pendiente de confirmación.
 
 ## 9. Diagnóstico y validación
 
@@ -207,7 +428,9 @@ Revisar las fuentes de configuración y realizar pruebas exclusivamente con dato
 - [ ] Confirmar WSL2 y autorización de IT para instalar dependencias.
 - [ ] Validar e integrar settings.json sin perder configuración existente.
 - [ ] Comprobar sandbox y dependencias.
-- [ ] Configurar y probar hooks y CLAUDE.md.
+- [x] Registrar el hook PreToolUse en settings.json.
+- [ ] Verificar el script security_guard.py y probar el hook.
+- [ ] Configurar CLAUDE.md.
 - [ ] Revisar MCP y plugins autorizados.
 - [ ] Probar bloqueos con .env y estados Terraform ficticios.
 - [ ] Verificar aprobación individual de comandos, cambios y red.
@@ -231,3 +454,4 @@ La ausencia de SCIM, auditoría de aplicación y retención configurable de Clau
 
 > [!NOTE]
 > Nota basada en la conversación y en la guía interna. No constituye una certificación de cumplimiento ni una validación de la configuración real. Los ejemplos deben contrastarse con la versión instalada y con Group AI antes de aplicarlos.
+
