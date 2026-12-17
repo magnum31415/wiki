@@ -62,6 +62,36 @@
 - [⚠️ Important Notes](#️-important-notes-1)
 - [🎯 Summary](#-summary-1)
 
+
+# Azure DevOps: obtener el nombre de la organización a partir de su ID
+
+La URL usa el **nombre**, no el ID: `https://dev.azure.com/{nombre}`
+
+## 1. Portal de mis organizaciones
+- Entra en https://aex.dev.azure.com/me con tu cuenta corporativa.
+- Cambia de directorio (arriba a la derecha) si no aparece.
+- Solo muestra las organizaciones de las que ya eres miembro.
+
+## 2. Lista de organizaciones del tenant
+- Requiere el rol de Entra **Azure DevOps Administrator** o ser admin en alguna organización del tenant.
+- Desde cualquier organización: *Organization settings → Microsoft Entra → Download* (lista de organizaciones conectadas al tenant, con nombre, ID y propietario).
+- También: portal de Azure → "Azure DevOps organizations".
+
+## 3. API REST
+    GET https://app.vssps.visualstudio.com/_apis/accounts/{organizationId}?api-version=7.1
+- Autenticación: PAT, o un token de `az account get-access-token --resource 499b84ac-1321-427f-aa17-267ca6975798`
+- Campo de la respuesta: `accountName` → nombre de la organización.
+- No verificado: si devuelve 404, usa la opción 1 o 2.
+
+# ¿Si soy Global Admin y no la veo, puedo darme acceso?
+
+**No directamente.** Global Admin en Entra no da acceso a las organizaciones de Azure DevOps. Los permisos de Azure DevOps son independientes.
+
+Lo que sí puedes hacer:
+1. **Asignarte el rol Azure DevOps Administrator** en Entra (como Global Admin puedes). Te permite gestionar las políticas del tenant y ver la lista de organizaciones conectadas, pero **no** entrar en ellas.
+2. **Pedir acceso** al propietario o a un *Project Collection Administrator* de esa organización (aparece en la lista del punto 2).
+3. **Si el propietario ya no está** (por ejemplo, ha dejado la empresa): un Project Collection Administrator puede cambiar el propietario. Si no queda ninguno, abre un caso a Microsoft Support para recuperar la propiedad, demostrando que eres admin del tenant.
+   
 # 🔐 Azure DevOps Service Connection (OIDC Authentication)
 
 ## Overview
