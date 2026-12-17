@@ -91,7 +91,35 @@ Lo que sí puedes hacer:
 1. **Asignarte el rol Azure DevOps Administrator** en Entra (como Global Admin puedes). Te permite gestionar las políticas del tenant y ver la lista de organizaciones conectadas, pero **no** entrar en ellas.
 2. **Pedir acceso** al propietario o a un *Project Collection Administrator* de esa organización (aparece en la lista del punto 2).
 3. **Si el propietario ya no está** (por ejemplo, ha dejado la empresa): un Project Collection Administrator puede cambiar el propietario. Si no queda ninguno, abre un caso a Microsoft Support para recuperar la propiedad, demostrando que eres admin del tenant.
-   
+
+---
+# Encontrar una organización de Azure DevOps por su ID (con el rol Azure DevOps Administrator)
+
+## Opción A: descargar la lista del tenant (recomendada)
+1. Entra en cualquier organización del tenant donde seas miembro, p. ej. https://dev.azure.com/{nombre-organizacion}
+2. *Organization settings → General → Microsoft Entra*
+3. Pulsa **Download** (lista de organizaciones conectadas al directorio)
+4. Abre el CSV y busca el ID. Columnas: nombre, ID, propietario, URL, fecha de creación...
+
+## Opción B: portal de Azure
+1. https://portal.azure.com → busca **"Azure DevOps organizations"**
+2. *My Azure DevOps Organizations*
+3. Cambia de directorio si hace falta y busca por nombre o propietario.
+
+## Opción C: API REST
+    az login
+    TOKEN=$(az account get-access-token --resource 499b84ac-1321-427f-aa17-267ca6975798 --query accessToken -o tsv)
+    curl -s -H "Authorization: Bearer $TOKEN" \
+      "https://app.vssps.visualstudio.com/_apis/accounts/{organizationId}?api-version=7.1"
+- `accountName` → nombre (URL: https://dev.azure.com/{accountName})
+- No verificado: si devuelve 404 o 401, usa la opción A.
+
+## Siguiente paso
+- Con el nombre y el **propietario**, pídele acceso (o a un Project Collection Administrator).
+- Si el propietario ya no está en la empresa: abre un caso a Microsoft Support para recuperar la propiedad.
+
+---
+
 # 🔐 Azure DevOps Service Connection (OIDC Authentication)
 
 ## Overview
